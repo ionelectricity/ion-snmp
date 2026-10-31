@@ -8,6 +8,7 @@ thousandths for the power factor. A value the device doesn't report has no insta
 from __future__ import annotations
 
 import bisect
+import math
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple
@@ -87,7 +88,8 @@ class Table:
 
 
 def _round(value: float | None, factor: float, low: int, high: int) -> int | None:
-    if value is None:
+    """None for a value the device didn't report, or one that isn't a number (NaN or infinite)."""
+    if value is None or not math.isfinite(value * factor):
         return None
     return max(low, min(high, round(value * factor)))
 

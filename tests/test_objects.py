@@ -163,6 +163,8 @@ def test_conversions_stay_within_their_types() -> None:
     assert integer32(-3e9) == -(2**31)
     assert counter64(-1.0) == 0
     assert counter64(None) is None
+    assert gauge32(float("nan")) is None  # not a number: no instance, rather than an exception
+    assert integer32(float("inf")) is None
     assert (truth(True), truth(False), truth(None)) == (1, 2, None)
 
 
