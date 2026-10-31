@@ -144,11 +144,10 @@ def main(argv: list[str] | None = None) -> int:
     answers = _keep_stdout_for_answers()
     _log_uncaught_errors()
     # Imported only now, so that nothing the HTTP libraries write while they load can reach snmpd.
-    from .passpersist import serve
+    from .passpersist import Requests, serve
     from .reader import Reader
 
-    # A SET's value can hold any bytes: read the requests as UTF-8, and replace what isn't.
-    requests = open(0, encoding="utf-8", errors="replace", closefd=False)
+    requests = Requests(0)  # snmpd's requests, on stdin
     reader = Reader(config)
     reader.start()
     _LOGGER.info("Started for %s and %s", _count(len(config.relays), "relay"), _count(len(config.hanblues), "HANblue"))
