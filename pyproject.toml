@@ -11,6 +11,7 @@ license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = ["ion-lan>=0.1,<0.2"]
+optional-dependencies = { test = ["pytest>=7", "pyyaml>=6"] }
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: System Administrators",
