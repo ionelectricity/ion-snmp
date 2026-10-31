@@ -31,11 +31,11 @@ def wait_for(condition: Callable[[], bool], timeout: float = 10) -> None:
         time.sleep(0.05)
 
 
-def relay_config(port: int, index: int = 1, **settings: Any) -> RelayConfig:
+def relay_settings(port: int, index: int = 1, **settings: Any) -> RelayConfig:
     return RelayConfig(index=index, name=f"Relay {index}", address="127.0.0.1", port=port, https=False, **settings)
 
 
-def hanblue_config(port: int, index: int = 1) -> HANblueConfig:
+def hanblue_settings(port: int, index: int = 1) -> HANblueConfig:
     return HANblueConfig(index=index, name="Main meter", address="127.0.0.1", port=port)
 
 
@@ -56,8 +56,8 @@ def warnings_from_the_agent(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 def test_relays_and_a_hanblue(relay: Simulator, three_phase_relay: Simulator, hanblue: Simulator) -> None:
-    with reading(relay_config(relay.port, 1), relay_config(three_phase_relay.port, 2),
-                 hanblues=(hanblue_config(hanblue.port),)) as reader:
+    with reading(relay_settings(relay.port, 1), relay_settings(three_phase_relay.port, 2),
+                 hanblues=(hanblue_settings(hanblue.port),)) as reader:
         wait_for(lambda: [value(reader, "ionRelayReachable", n) for n in (1, 2)] == ["1", "1"]
                  and value(reader, "ionMeterReachable", 1) == "1")
         assert value(reader, "ionRelaySerialNumber", 1) == "SIM00001"
@@ -81,7 +81,7 @@ def test_relays_and_a_hanblue(relay: Simulator, three_phase_relay: Simulator, ha
 
 
 def test_events_are_counted(relay: Simulator) -> None:
-    with reading(relay_config(relay.port)) as reader:
+    with reading(relay_settings(relay.port)) as reader:
         wait_for(lambda: value(reader, "ionRelayReachable", 1) == "1")
         time.sleep(1)  # events count from the reader's first look at the relay's logs
         relay.control({
@@ -105,7 +105,7 @@ def test_events_are_counted(relay: Simulator) -> None:
 
 def test_a_refused_passcode_then_the_right_one(locked_relay: Simulator, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="ion_snmp")
-    with reading(relay_config(locked_relay.port, passcode="12345678")) as reader:
+    with reading(relay_settings(locked_relay.port, passcode="12345678")) as reader:
         wait_for(lambda: value(reader, "ionRelayReachable", 1) == "1")
         locked_relay.control({"passcode": "87654321"})
         wait_for(lambda: value(reader, "ionRelayReachable", 1) == "2")
@@ -120,7 +120,7 @@ def test_a_refused_passcode_then_the_right_one(locked_relay: Simulator, caplog: 
 
 
 def test_a_relay_that_stops_answering(relay: Simulator) -> None:
-    with reading(relay_config(relay.port)) as reader:
+    with reading(relay_settings(relay.port)) as reader:
         wait_for(lambda: value(reader, "ionRelayReachable", 1) == "1")
         relay.stop()
         wait_for(lambda: value(reader, "ionRelayReachable", 1) == "2")
@@ -131,7 +131,7 @@ def test_a_relay_that_stops_answering(relay: Simulator) -> None:
 def test_relays_the_agent_cant_reach(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     not_a_certificate = tmp_path / "ca.pem"
     not_a_certificate.write_text("-----BEGIN CERTIFICATE-----\nnot a certificate\n-----END CERTIFICATE-----\n")
-    nobody = relay_config(closed_port(), 1)
+    nobody = relay_settings(closed_port(), 1)
     wrong_settings = RelayConfig(index=2, name="Relay 2", address="127.0.0.1", https=True,
                                  ca_cert=str(not_a_certificate))
     with reading(nobody, wrong_settings) as reader:
@@ -146,7 +146,7 @@ def test_relays_the_agent_cant_reach(tmp_path: Path, caplog: pytest.LogCaptureFi
 
 def test_a_hanblue_without_a_meter_reading_yet(hanblue: Simulator) -> None:
     hanblue.control({"snapshot": {}})
-    with reading(hanblues=(hanblue_config(hanblue.port),)) as reader:
+    with reading(hanblues=(hanblue_settings(hanblue.port),)) as reader:
         wait_for(lambda: value(reader, "ionMeterReachable", 1) == "2")
         assert value(reader, "ionMeterName", 1) == "Main meter"
         assert value(reader, "ionMeterPhaseName", 1, 1) is None
