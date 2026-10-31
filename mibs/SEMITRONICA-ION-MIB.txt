@@ -1,0 +1,855 @@
+SEMITRONICA-ION-MIB DEFINITIONS ::= BEGIN
+
+-- Written by ion-snmp from the objects it serves: python -m ion_snmp.mib
+-- Don't edit by hand. Change src/ion_snmp/objects.py and write it again.
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, enterprises, Integer32, Unsigned32,
+    Gauge32, Counter32, Counter64
+        FROM SNMPv2-SMI
+    DisplayString, TruthValue
+        FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF;
+
+semitronicaIonMIB MODULE-IDENTITY
+    LAST-UPDATED "202610310000Z"
+    ORGANIZATION "Semitronica"
+    CONTACT-INFO
+        "Semitronica
+        https://github.com/ionelectricity/ion-snmp/issues"
+    DESCRIPTION
+        "The iON Smart Relay and the HANblue meter reader, as the
+        ion-snmp agent serves them. The agent reads each device over
+        the local network and answers from what it last read.
+        Measurements are integers in fixed units, which each object's
+        UNITS clause names. A value the device doesn't report has no
+        instance, and a device that doesn't answer keeps its rows but
+        loses its measurements."
+    REVISION    "202610310000Z"
+    DESCRIPTION
+        "The first version."
+    ::= { semitronica 1 }
+
+-- TODO(sampaio96): 32473 is the enterprise number that RFC 5612 reserves for
+-- documentation. Register Semitronica's own with IANA and put it here, and in
+-- src/ion_snmp/objects.py.
+semitronica OBJECT IDENTIFIER ::= { enterprises 32473 }
+
+ionObjects     OBJECT IDENTIFIER ::= { semitronicaIonMIB 1 }
+ionConformance OBJECT IDENTIFIER ::= { semitronicaIonMIB 2 }
+ionCompliances OBJECT IDENTIFIER ::= { ionConformance 1 }
+ionGroups      OBJECT IDENTIFIER ::= { ionConformance 2 }
+
+-- The agent
+
+ionAgent OBJECT IDENTIFIER ::= { ionObjects 1 }
+
+ionAgentVersion OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The version of the ion-snmp agent."
+    ::= { ionAgent 1 }
+
+-- iON Smart Relays
+
+ionRelayTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IonRelayEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The iON Smart Relays the agent follows: one row for each [relay
+        N] section of its configuration."
+    ::= { ionObjects 2 }
+
+ionRelayEntry OBJECT-TYPE
+    SYNTAX      IonRelayEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "One row of ionRelayTable."
+    INDEX       { ionRelayIndex }
+    ::= { ionRelayTable 1 }
+
+IonRelayEntry ::= SEQUENCE {
+    ionRelayIndex            Unsigned32,
+    ionRelayName             DisplayString,
+    ionRelayAddress          DisplayString,
+    ionRelayReachable        TruthValue,
+    ionRelaySerialNumber     DisplayString,
+    ionRelayVariant          INTEGER,
+    ionRelayFirmwareVersion  DisplayString,
+    ionRelayStale            TruthValue,
+    ionRelayActivePower      Integer32,
+    ionRelayEnergyImported   Counter64,
+    ionRelayEnergyExported   Counter64,
+    ionRelayFrequency        Gauge32,
+    ionRelayNeutralCurrent   Gauge32,
+    ionRelayPowerUps         Counter32,
+    ionRelayClockChanges     Counter32
+}
+
+ionRelayIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..65535)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "N in the section [relay N] of the agent's configuration."
+    ::= { ionRelayEntry 1 }
+
+ionRelayName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The relay's name in the agent's configuration."
+    ::= { ionRelayEntry 2 }
+
+ionRelayAddress OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The address the agent reads the relay at."
+    ::= { ionRelayEntry 3 }
+
+ionRelayReachable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the relay answered the agent's last reading. While it
+        doesn't, the relay's measurements and its channels'
+        measurements have no instances."
+    ::= { ionRelayEntry 4 }
+
+ionRelaySerialNumber OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The serial number printed on the relay."
+    ::= { ionRelayEntry 5 }
+
+ionRelayVariant OBJECT-TYPE
+    SYNTAX      INTEGER { fourSinglePhase(1), threePhase(2) }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Four independent single-phase channels, or a three-phase relay
+        whose channels 1 to 3 are L1 to L3 and whose channel 4 is the
+        neutral."
+    ::= { ionRelayEntry 6 }
+
+ionRelayFirmwareVersion OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The version of the relay's measuring firmware."
+    ::= { ionRelayEntry 7 }
+
+ionRelayStale OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the relay's measurements are more than 30 seconds old,
+        which points to a fault inside the relay."
+    ::= { ionRelayEntry 8 }
+
+ionRelayActivePower OBJECT-TYPE
+    SYNTAX      Integer32
+    UNITS       "W"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The relay's active power, summed over its channels (L1 to L3 on
+        a three-phase relay), in watts: negative while exporting, from
+        a solar inverter for example."
+    ::= { ionRelayEntry 9 }
+
+ionRelayEnergyImported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy the relay's channels imported, summed, in
+        watt-hours: the device's own counter."
+    ::= { ionRelayEntry 10 }
+
+ionRelayEnergyExported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy the relay's channels exported, summed, in
+        watt-hours: the device's own counter."
+    ::= { ionRelayEntry 11 }
+
+ionRelayFrequency OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mHz"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The frequency of the supply, in millihertz."
+    ::= { ionRelayEntry 12 }
+
+ionRelayNeutralCurrent OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current in the neutral of a three-phase relay (no instance
+        on a four-channel relay), in milliamperes."
+    ::= { ionRelayEntry 13 }
+
+ionRelayPowerUps OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of times the relay started since the agent started."
+    ::= { ionRelayEntry 14 }
+
+ionRelayClockChanges OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of times the relay's clock was set or synchronized
+        since the agent started."
+    ::= { ionRelayEntry 15 }
+
+-- The relays' channels
+
+ionChannelTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IonChannelEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The four channels of each relay the agent has reached. On a
+        three-phase relay, channels 1 to 3 are L1 to L3 and channel 4
+        is the neutral."
+    ::= { ionObjects 3 }
+
+ionChannelEntry OBJECT-TYPE
+    SYNTAX      IonChannelEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "One row of ionChannelTable."
+    INDEX       { ionRelayIndex, ionChannelIndex }
+    ::= { ionChannelTable 1 }
+
+IonChannelEntry ::= SEQUENCE {
+    ionChannelIndex                Unsigned32,
+    ionChannelName                 DisplayString,
+    ionChannelRelayOn              TruthValue,
+    ionChannelMode                 INTEGER,
+    ionChannelVoltage              Gauge32,
+    ionChannelCurrent              Gauge32,
+    ionChannelActivePower          Integer32,
+    ionChannelApparentPower        Gauge32,
+    ionChannelPowerFactor          Integer32,
+    ionChannelEnergyImported       Counter64,
+    ionChannelEnergyExported       Counter64,
+    ionChannelVoltageThd           Gauge32,
+    ionChannelCurrentThd           Gauge32,
+    ionChannelInterruptions        Counter32,
+    ionChannelDips                 Counter32,
+    ionChannelSwells               Counter32,
+    ionChannelRapidVoltageChanges  Counter32,
+    ionChannelOtherVoltageEvents   Counter32
+}
+
+ionChannelIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..4)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The channel's number, 1 to 4."
+    ::= { ionChannelEntry 1 }
+
+ionChannelName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channel's name: Channel 1 to Channel 4, or L1, L2, L3 and N
+        on a three-phase relay."
+    ::= { ionChannelEntry 2 }
+
+ionChannelRelayOn OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the channel's relay is closed, so that power flows."
+    ::= { ionChannelEntry 3 }
+
+ionChannelMode OBJECT-TYPE
+    SYNTAX      INTEGER { manual(1), timetable(2) }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "What controls the channel's relay: switch commands (manual), or
+        the timetable stored in the relay. No instance when the
+        firmware doesn't report it."
+    ::= { ionChannelEntry 4 }
+
+ionChannelVoltage OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mV"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channel's RMS voltage (neutral to earth on channel 4 of a
+        three-phase relay), in millivolts."
+    ::= { ionChannelEntry 5 }
+
+ionChannelCurrent OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channel's RMS current, in milliamperes."
+    ::= { ionChannelEntry 6 }
+
+ionChannelActivePower OBJECT-TYPE
+    SYNTAX      Integer32
+    UNITS       "W"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channel's active power, in watts: negative while exporting,
+        from a solar inverter for example."
+    ::= { ionChannelEntry 7 }
+
+ionChannelApparentPower OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "VA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channel's apparent power, in volt-amperes."
+    ::= { ionChannelEntry 8 }
+
+ionChannelPowerFactor OBJECT-TYPE
+    SYNTAX      Integer32 (-1000..1000)
+    UNITS       "thousandths"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channel's power factor, negative while it exports, in
+        thousandths: 1000 is a power factor of 1."
+    ::= { ionChannelEntry 9 }
+
+ionChannelEnergyImported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy the channel imported, in watt-hours: the device's
+        own counter."
+    ::= { ionChannelEntry 10 }
+
+ionChannelEnergyExported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy the channel exported, in watt-hours: the device's
+        own counter."
+    ::= { ionChannelEntry 11 }
+
+ionChannelVoltageThd OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "0.01 %"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total harmonic distortion of the channel's voltage, in
+        hundredths of a percent: 300 is 3 %."
+    ::= { ionChannelEntry 12 }
+
+ionChannelCurrentThd OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "0.01 %"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total harmonic distortion of the channel's current, in
+        hundredths of a percent: 300 is 3 %."
+    ::= { ionChannelEntry 13 }
+
+ionChannelInterruptions OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of interruptions on this channel since the agent
+        started, from the relay's power-quality log."
+    ::= { ionChannelEntry 14 }
+
+ionChannelDips OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of voltage dips on this channel since the agent
+        started, from the relay's power-quality log."
+    ::= { ionChannelEntry 15 }
+
+ionChannelSwells OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of voltage swells on this channel since the agent
+        started, from the relay's power-quality log."
+    ::= { ionChannelEntry 16 }
+
+ionChannelRapidVoltageChanges OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of rapid voltage changes on this channel since the
+        agent started, from the relay's power-quality log."
+    ::= { ionChannelEntry 17 }
+
+ionChannelOtherVoltageEvents OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of voltage events of other kinds on this channel
+        since the agent started, from the relay's power-quality log."
+    ::= { ionChannelEntry 18 }
+
+-- HANblue meter readers, and the meters they read
+
+ionMeterTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IonMeterEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The HANblue meter readers the agent follows, and the
+        electricity meter each one reads: one row for each [hanblue N]
+        section of the agent's configuration. Meters differ, so a value
+        the meter doesn't report has no instance."
+    ::= { ionObjects 4 }
+
+ionMeterEntry OBJECT-TYPE
+    SYNTAX      IonMeterEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "One row of ionMeterTable."
+    INDEX       { ionMeterIndex }
+    ::= { ionMeterTable 1 }
+
+IonMeterEntry ::= SEQUENCE {
+    ionMeterIndex                   Unsigned32,
+    ionMeterName                    DisplayString,
+    ionMeterAddress                 DisplayString,
+    ionMeterReachable               TruthValue,
+    ionMeterDeviceId                DisplayString,
+    ionMeterCloudConnected          TruthValue,
+    ionMeterSupplyOn                TruthValue,
+    ionMeterActivePower             Integer32,
+    ionMeterReactivePower           Integer32,
+    ionMeterApparentPower           Gauge32,
+    ionMeterCurrent                 Gauge32,
+    ionMeterPowerFactor             Integer32,
+    ionMeterFrequency               Gauge32,
+    ionMeterNeutralCurrent          Gauge32,
+    ionMeterEnergyImported          Counter64,
+    ionMeterEnergyExported          Counter64,
+    ionMeterReactiveEnergyImported  Counter64,
+    ionMeterReactiveEnergyExported  Counter64,
+    ionMeterActiveTariff            Unsigned32
+}
+
+ionMeterIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..65535)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "N in the section [hanblue N] of the agent's configuration."
+    ::= { ionMeterEntry 1 }
+
+ionMeterName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The HANblue's name in the agent's configuration."
+    ::= { ionMeterEntry 2 }
+
+ionMeterAddress OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The address the agent reads the HANblue at."
+    ::= { ionMeterEntry 3 }
+
+ionMeterReachable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the HANblue answered the agent's last reading with a
+        meter reading. While it doesn't, the meter's measurements have
+        no instances."
+    ::= { ionMeterEntry 4 }
+
+ionMeterDeviceId OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The HANblue's device ID in the iON cloud, usually its MAC
+        address."
+    ::= { ionMeterEntry 5 }
+
+ionMeterCloudConnected OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the HANblue is connected to the iON cloud."
+    ::= { ionMeterEntry 6 }
+
+ionMeterSupplyOn OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the meter's own breaker lets power through to the
+        installation."
+    ::= { ionMeterEntry 7 }
+
+ionMeterActivePower OBJECT-TYPE
+    SYNTAX      Integer32
+    UNITS       "W"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The installation's active power, in watts: negative while
+        exporting, from a solar inverter for example."
+    ::= { ionMeterEntry 8 }
+
+ionMeterReactivePower OBJECT-TYPE
+    SYNTAX      Integer32
+    UNITS       "var"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The installation's reactive power, in volt-amperes reactive."
+    ::= { ionMeterEntry 9 }
+
+ionMeterApparentPower OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "VA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The installation's apparent power, in volt-amperes."
+    ::= { ionMeterEntry 10 }
+
+ionMeterCurrent OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current, summed over the phases, in milliamperes."
+    ::= { ionMeterEntry 11 }
+
+ionMeterPowerFactor OBJECT-TYPE
+    SYNTAX      Integer32 (-1000..1000)
+    UNITS       "thousandths"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The installation's power factor, in thousandths: 1000 is a
+        power factor of 1."
+    ::= { ionMeterEntry 12 }
+
+ionMeterFrequency OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mHz"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The frequency of the supply, in millihertz."
+    ::= { ionMeterEntry 13 }
+
+ionMeterNeutralCurrent OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current in the neutral, in milliamperes."
+    ::= { ionMeterEntry 14 }
+
+ionMeterEnergyImported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy the installation imported, over all tariffs, in
+        watt-hours: the device's own counter."
+    ::= { ionMeterEntry 15 }
+
+ionMeterEnergyExported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy the installation exported, over all tariffs, in
+        watt-hours: the device's own counter."
+    ::= { ionMeterEntry 16 }
+
+ionMeterReactiveEnergyImported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "varh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The reactive energy imported, in volt-ampere reactive hours:
+        the meter's own counter."
+    ::= { ionMeterEntry 17 }
+
+ionMeterReactiveEnergyExported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "varh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The reactive energy exported, in volt-ampere reactive hours:
+        the meter's own counter."
+    ::= { ionMeterEntry 18 }
+
+ionMeterActiveTariff OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The tariff (rate) in force, numbered from 1 as in
+        ionMeterTariffTable."
+    ::= { ionMeterEntry 19 }
+
+-- The meters' phases
+
+ionMeterPhaseTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IonMeterPhaseEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The phases each meter reports: one on a single-phase meter,
+        three on a three-phase meter. A row stays while its HANblue
+        doesn't answer; its measurements then have no instances."
+    ::= { ionObjects 5 }
+
+ionMeterPhaseEntry OBJECT-TYPE
+    SYNTAX      IonMeterPhaseEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "One row of ionMeterPhaseTable."
+    INDEX       { ionMeterIndex, ionMeterPhaseIndex }
+    ::= { ionMeterPhaseTable 1 }
+
+IonMeterPhaseEntry ::= SEQUENCE {
+    ionMeterPhaseIndex        Unsigned32,
+    ionMeterPhaseName         DisplayString,
+    ionMeterPhaseVoltage      Gauge32,
+    ionMeterPhaseCurrent      Gauge32,
+    ionMeterPhaseActivePower  Integer32
+}
+
+ionMeterPhaseIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..3)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The phase: 1 to 3 for L1 to L3."
+    ::= { ionMeterPhaseEntry 1 }
+
+ionMeterPhaseName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "L1, L2 or L3."
+    ::= { ionMeterPhaseEntry 2 }
+
+ionMeterPhaseVoltage OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mV"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The phase's voltage, in millivolts."
+    ::= { ionMeterPhaseEntry 3 }
+
+ionMeterPhaseCurrent OBJECT-TYPE
+    SYNTAX      Gauge32
+    UNITS       "mA"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The phase's current, in milliamperes."
+    ::= { ionMeterPhaseEntry 4 }
+
+ionMeterPhaseActivePower OBJECT-TYPE
+    SYNTAX      Integer32
+    UNITS       "W"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The phase's active power, in watts: negative while exporting,
+        from a solar inverter for example."
+    ::= { ionMeterPhaseEntry 5 }
+
+-- The meters' tariffs
+
+ionMeterTariffTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IonMeterTariffEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The energy counters of each tariff (rate) each meter reports.
+        Meters keep up to six, and the ones the contract doesn't use
+        read zero. A row stays while its HANblue doesn't answer; its
+        counters then have no instances."
+    ::= { ionObjects 6 }
+
+ionMeterTariffEntry OBJECT-TYPE
+    SYNTAX      IonMeterTariffEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "One row of ionMeterTariffTable."
+    INDEX       { ionMeterIndex, ionMeterTariffIndex }
+    ::= { ionMeterTariffTable 1 }
+
+IonMeterTariffEntry ::= SEQUENCE {
+    ionMeterTariffIndex           Unsigned32,
+    ionMeterTariffName            DisplayString,
+    ionMeterTariffEnergyImported  Counter64,
+    ionMeterTariffEnergyExported  Counter64
+}
+
+ionMeterTariffIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..6)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tariff, numbered from 1."
+    ::= { ionMeterTariffEntry 1 }
+
+ionMeterTariffName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Tariff 1 to Tariff 6."
+    ::= { ionMeterTariffEntry 2 }
+
+ionMeterTariffEnergyImported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy imported in this tariff, in watt-hours: the device's
+        own counter."
+    ::= { ionMeterTariffEntry 3 }
+
+ionMeterTariffEnergyExported OBJECT-TYPE
+    SYNTAX      Counter64
+    UNITS       "Wh"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The energy exported in this tariff, in watt-hours: the device's
+        own counter."
+    ::= { ionMeterTariffEntry 4 }
+
+-- Conformance
+
+ionCompliance MODULE-COMPLIANCE
+    STATUS      current
+    DESCRIPTION
+        "An agent that serves the iON Smart Relay and HANblue objects."
+    MODULE
+        MANDATORY-GROUPS { ionAgentGroup, ionRelayGroup, ionMeterGroup }
+    ::= { ionCompliances 1 }
+
+ionAgentGroup OBJECT-GROUP
+    OBJECTS {
+        ionAgentVersion
+    }
+    STATUS      current
+    DESCRIPTION
+        "The agent's own objects."
+    ::= { ionGroups 1 }
+
+ionRelayGroup OBJECT-GROUP
+    OBJECTS {
+        ionRelayName, ionRelayAddress, ionRelayReachable,
+        ionRelaySerialNumber, ionRelayVariant, ionRelayFirmwareVersion,
+        ionRelayStale, ionRelayActivePower, ionRelayEnergyImported,
+        ionRelayEnergyExported, ionRelayFrequency,
+        ionRelayNeutralCurrent, ionRelayPowerUps, ionRelayClockChanges,
+        ionChannelName, ionChannelRelayOn, ionChannelMode,
+        ionChannelVoltage, ionChannelCurrent, ionChannelActivePower,
+        ionChannelApparentPower, ionChannelPowerFactor,
+        ionChannelEnergyImported, ionChannelEnergyExported,
+        ionChannelVoltageThd, ionChannelCurrentThd,
+        ionChannelInterruptions, ionChannelDips, ionChannelSwells,
+        ionChannelRapidVoltageChanges, ionChannelOtherVoltageEvents
+    }
+    STATUS      current
+    DESCRIPTION
+        "The iON Smart Relays and their channels."
+    ::= { ionGroups 2 }
+
+ionMeterGroup OBJECT-GROUP
+    OBJECTS {
+        ionMeterName, ionMeterAddress, ionMeterReachable,
+        ionMeterDeviceId, ionMeterCloudConnected, ionMeterSupplyOn,
+        ionMeterActivePower, ionMeterReactivePower,
+        ionMeterApparentPower, ionMeterCurrent, ionMeterPowerFactor,
+        ionMeterFrequency, ionMeterNeutralCurrent,
+        ionMeterEnergyImported, ionMeterEnergyExported,
+        ionMeterReactiveEnergyImported, ionMeterReactiveEnergyExported,
+        ionMeterActiveTariff, ionMeterPhaseName, ionMeterPhaseVoltage,
+        ionMeterPhaseCurrent, ionMeterPhaseActivePower,
+        ionMeterTariffName, ionMeterTariffEnergyImported,
+        ionMeterTariffEnergyExported
+    }
+    STATUS      current
+    DESCRIPTION
+        "The HANblue meter readers, and the phases and tariffs of their
+        meters."
+    ::= { ionGroups 3 }
+
+END
