@@ -1,2 +1,0 @@
-[console_scripts]
-ion-snmp = ion_snmp.__main__:main
