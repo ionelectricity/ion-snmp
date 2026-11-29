@@ -28,9 +28,10 @@ from .objects import (
 
 MODULE = "SEMITRONICA-ION-MIB"
 
-# Change both when the objects change, and describe the change in REVISIONS.
-LAST_UPDATED = "202610310000Z"
-REVISIONS = (("202610310000Z", "The first version."),)
+# Change both when the objects change, and describe the change in REVISIONS. Nothing was released before this
+# revision, which moved the objects from the documentation enterprise number to Semitronica's own.
+LAST_UPDATED = "202611290000Z"
+REVISIONS = (("202611290000Z", "The first version."),)
 
 DESCRIPTION = (
     "The iON Smart Relay and the HANblue meter reader, as the ion-snmp agent serves them. The agent reads each "
@@ -174,7 +175,7 @@ IMPORTS
 
 semitronicaIonMIB MODULE-IDENTITY
     LAST-UPDATED "{LAST_UPDATED}"
-    ORGANIZATION "Semitronica"
+    ORGANIZATION "Semitronica - Tecnologias em Microelectronica, Lda."
     CONTACT-INFO
         "Semitronica
         https://github.com/ionelectricity/ion-snmp/issues"
@@ -183,9 +184,7 @@ semitronicaIonMIB MODULE-IDENTITY
 {revisions}
     ::= {{ semitronica 1 }}
 
--- TODO(sampaio96): {ENTERPRISE_NUMBER} is the enterprise number that RFC 5612 reserves for
--- documentation. Register Semitronica's own with IANA and put it here, and in
--- src/ion_snmp/objects.py.
+-- Semitronica's Private Enterprise Number, registered with IANA.
 semitronica OBJECT IDENTIFIER ::= {{ enterprises {ENTERPRISE_NUMBER} }}
 
 ionObjects     OBJECT IDENTIFIER ::= {{ semitronicaIonMIB 1 }}

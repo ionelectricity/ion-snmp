@@ -1,0 +1,5 @@
+ion-lan<0.2,>=0.1
+
+[test]
+pytest>=7
+pyyaml>=6

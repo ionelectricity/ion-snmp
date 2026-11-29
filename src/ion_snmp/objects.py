@@ -18,10 +18,9 @@ from ion_lan import ChannelReading, PhaseReading, RelayMode, RelayVariant, Tarif
 from . import __version__
 from .state import CHANNELS, MeterState, RelayState, Snapshot, VoltageEventCounts
 
-# TODO(sampaio96): 32473 is the enterprise number that RFC 5612 reserves for documentation. Register a Private
-# Enterprise Number for Semitrónica with IANA (https://www.iana.org/assignments/enterprise-numbers/, free), put it
-# here and in the MIB generator's output, and regenerate the MIB and the Zabbix template.
-ENTERPRISE_NUMBER = 32473
+# Semitrónica's Private Enterprise Number, registered with IANA (https://www.iana.org/assignments/enterprise-numbers/).
+# The MIB and the Zabbix template are written from it: write them again after a change here.
+ENTERPRISE_NUMBER = 67518
 ENTERPRISES = (1, 3, 6, 1, 4, 1)
 MIB_ROOT = ENTERPRISES + (ENTERPRISE_NUMBER, 1)  # semitronicaIonMIB: register this subtree with snmpd
 OBJECTS = MIB_ROOT + (1,)  # ionObjects

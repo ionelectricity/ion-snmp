@@ -2,7 +2,7 @@
 
 In snmpd.conf:
 
-    pass_persist .1.3.6.1.4.1.32473.1 /usr/local/bin/ion-snmp /etc/ion-snmp/ion-snmp.conf
+    pass_persist .1.3.6.1.4.1.67518.1 /usr/local/bin/ion-snmp /etc/ion-snmp/ion-snmp.conf
 
 snmpd reads the answers on the handler's stdout and gives the handler's stderr the same pipe, so a line written to
 stderr would land in the middle of an answer. The handler logs to syslog instead, or to the file that --log-file

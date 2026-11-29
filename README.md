@@ -12,9 +12,7 @@ The repository holds three things:
 
 The MIB and the template are written from the definitions of the objects that the handler serves, so the three always agree.
 
-**The OIDs will change before the first release.** They sit under enterprise number 32473, which RFC 5612 reserves for documentation, until Semitrónica registers a number of its own with IANA. The MIB and the template will then be written again with the new OIDs.
-
-<!-- TODO(sampaio96): register a Private Enterprise Number with IANA, set ENTERPRISE_NUMBER in src/ion_snmp/objects.py to it, and write the MIB and the template again. -->
+Every object sits under `.1.3.6.1.4.1.67518.1`: 67518 is Semitrónica's Private Enterprise Number, registered with IANA.
 
 ## Requirements
 
@@ -100,11 +98,11 @@ Debian's and Ubuntu's `/etc/snmp/snmpd.conf` also reads every file in `/etc/snmp
 
 ```
 # Hand every request for the iON objects to ion-snmp.
-pass_persist .1.3.6.1.4.1.32473.1 /opt/ion-snmp/venv/bin/ion-snmp /etc/ion-snmp/ion-snmp.ini
+pass_persist .1.3.6.1.4.1.67518.1 /opt/ion-snmp/venv/bin/ion-snmp /etc/ion-snmp/ion-snmp.ini
 
 # What the monitoring system may read: the system group and the iON objects.
 view ion included .1.3.6.1.2.1.1
-view ion included .1.3.6.1.4.1.32473.1
+view ion included .1.3.6.1.4.1.67518.1
 
 # A read-only SNMPv3 user, which must authenticate and encrypt.
 rouser zabbix priv -V ion
@@ -137,14 +135,14 @@ createUser zabbix SHA-512 "auth-passphrase" AES "priv-passphrase"
 On the snmpd computer, walk the iON objects as the new user:
 
 ```bash
-snmpwalk -v3 -l authPriv -u zabbix -a SHA-512 -A 'auth-passphrase' -x AES -X 'priv-passphrase' 127.0.0.1 .1.3.6.1.4.1.32473.1
+snmpwalk -v3 -l authPriv -u zabbix -a SHA-512 -A 'auth-passphrase' -x AES -X 'priv-passphrase' 127.0.0.1 .1.3.6.1.4.1.67518.1
 ```
 
 snmpd starts the handler at its first request for the iON objects, and the handler needs a few seconds for its first readings, so the first walk may show little more than the devices' names. To see names instead of numbers, give net-snmp's tools the MIB: run the command in the folder you cloned the repositories into, with `-M +"$PWD/ion-snmp/mibs" -m +SEMITRONICA-ION-MIB` after `snmpwalk`. The MIB builds on the standard SNMPv2 MIBs, which Debian's and Ubuntu's `snmp-mibs-downloader` package downloads when you install it.
 
 ## What it serves
 
-The objects sit under `.1.3.6.1.4.1.32473.1.1`: a scalar with the handler's version, then five tables. The MIB describes every object.
+The objects sit under `.1.3.6.1.4.1.67518.1.1`: a scalar with the handler's version, then five tables. The MIB describes every object.
 
 | Table | Rows | Values |
 | --- | --- | --- |

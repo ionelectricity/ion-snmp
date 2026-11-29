@@ -51,7 +51,7 @@ from ion_snmp.__main__ import main
 sys.exit(main(["--log-file", {log!r}, {config!r}]))
 """
 
-# A varbind as net-snmp's tools print it with -On, such as: .1.3.6.1.4.1.32473.1.1.1.1.0 = STRING: "0.1.0"
+# A varbind as net-snmp's tools print it with -On, such as: .1.3.6.1.4.1.67518.1.1.1.1.0 = STRING: "0.1.0"
 VARBIND = re.compile(r"(\.[0-9.]+) = ([A-Za-z0-9-]+): ?(.*)")
 
 Varbind = tuple[str, str, str]  # OID, type, value

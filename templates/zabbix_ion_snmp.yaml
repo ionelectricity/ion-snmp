@@ -43,7 +43,7 @@ zabbix_export:
         - uuid: '3fbebe6f530d41fca2ae322aacd58ee7'
           name: 'iON agent: Version'
           type: 'SNMP_AGENT'
-          snmp_oid: '1.3.6.1.4.1.32473.1.1.1.1.0'
+          snmp_oid: '1.3.6.1.4.1.67518.1.1.1.1.0'
           key: 'ion.agent.version'
           delay: '1h'
           trends: '0'
@@ -61,7 +61,7 @@ zabbix_export:
         - uuid: 'b378cacd772647feb719b994191d89a6'
           name: 'SNMP walk of ionRelayTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.32473.1.1.2.1]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.2.1]'
           key: 'ion.relay.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -76,7 +76,7 @@ zabbix_export:
         - uuid: '6d5d2dc884f1439fa8b7bf79541364d9'
           name: 'SNMP walk of ionChannelTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.32473.1.1.3.1,1.3.6.1.4.1.32473.1.1.2.1.2]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.3.1,1.3.6.1.4.1.67518.1.1.2.1.2]'
           key: 'ion.channel.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -91,7 +91,7 @@ zabbix_export:
         - uuid: 'e56fc73bf8f448709eca5deb564fe450'
           name: 'SNMP walk of ionMeterTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.32473.1.1.4.1]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.4.1]'
           key: 'ion.meter.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -106,7 +106,7 @@ zabbix_export:
         - uuid: '800697c9a1d94dff8be7814ba8ed3bff'
           name: 'SNMP walk of ionMeterPhaseTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.32473.1.1.5.1,1.3.6.1.4.1.32473.1.1.4.1.2]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.5.1,1.3.6.1.4.1.67518.1.1.4.1.2]'
           key: 'ion.meter.phase.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -121,7 +121,7 @@ zabbix_export:
         - uuid: 'cf6c6c293afb425ea0a76153e32830f9'
           name: 'SNMP walk of ionMeterTariffTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.32473.1.1.6.1,1.3.6.1.4.1.32473.1.1.4.1.2]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.6.1,1.3.6.1.4.1.67518.1.1.4.1.2]'
           key: 'ion.meter.tariff.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -156,7 +156,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -182,7 +182,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -211,7 +211,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.5.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.5.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -237,7 +237,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.6.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.6.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -260,7 +260,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.7.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.7.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -286,7 +286,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.8.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.8.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -315,7 +315,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.9.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.9.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -337,7 +337,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.10.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.10.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -359,7 +359,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.11.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.11.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -383,7 +383,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.12.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.12.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -410,7 +410,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.13.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.13.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -434,7 +434,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.14.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.14.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -455,7 +455,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.2.1.15.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.15.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -471,7 +471,7 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.32473.1.1.2.1.2'
+                - '1.3.6.1.4.1.67518.1.1.2.1.2'
                 - '0'
         - uuid: '8344918bfeac430e8f31af3dfad7bcc3'
           name: 'Relay channel discovery'
@@ -495,7 +495,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -518,7 +518,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -542,7 +542,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.5.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.5.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -569,7 +569,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.6.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.6.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -595,7 +595,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.7.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.7.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -617,7 +617,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.8.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.8.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -640,7 +640,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.9.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.9.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -665,7 +665,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.10.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.10.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -687,7 +687,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.11.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.11.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -711,7 +711,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.12.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.12.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -738,7 +738,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.13.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.13.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -762,7 +762,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.14.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.14.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -789,7 +789,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.15.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.15.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -816,7 +816,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.16.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.16.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -843,7 +843,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.17.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.17.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -870,7 +870,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.3.1.18.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.3.1.18.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -892,10 +892,10 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.32473.1.1.3.1.2'
+                - '1.3.6.1.4.1.67518.1.1.3.1.2'
                 - '0'
                 - '{#DEVICE}'
-                - '1.3.6.1.4.1.32473.1.1.2.1.2'
+                - '1.3.6.1.4.1.67518.1.1.2.1.2'
                 - '0'
             - type: 'JAVASCRIPT'
               parameters:
@@ -936,7 +936,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -962,7 +962,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -991,7 +991,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.5.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.5.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -1017,7 +1017,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.6.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.6.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1040,7 +1040,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.7.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.7.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1069,7 +1069,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.8.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.8.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1092,7 +1092,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.9.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.9.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1114,7 +1114,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.10.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.10.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1138,7 +1138,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.11.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.11.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1164,7 +1164,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.12.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.12.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1191,7 +1191,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.13.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.13.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1218,7 +1218,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.14.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.14.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1243,7 +1243,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.15.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.15.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1265,7 +1265,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.16.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.16.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1287,7 +1287,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.17.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.17.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1309,7 +1309,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.18.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.18.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1330,7 +1330,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.4.1.19.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.4.1.19.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1346,7 +1346,7 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.32473.1.1.4.1.2'
+                - '1.3.6.1.4.1.67518.1.1.4.1.2'
                 - '0'
         - uuid: '177c86d2bd6a4e4c9be9319b43500250'
           name: 'Meter phase discovery'
@@ -1371,7 +1371,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.5.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1398,7 +1398,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.5.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1424,7 +1424,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.5.1.5.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.5.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1440,10 +1440,10 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.32473.1.1.5.1.2'
+                - '1.3.6.1.4.1.67518.1.1.5.1.2'
                 - '0'
                 - '{#DEVICE}'
-                - '1.3.6.1.4.1.32473.1.1.4.1.2'
+                - '1.3.6.1.4.1.67518.1.1.4.1.2'
                 - '0'
             - type: 'JAVASCRIPT'
               parameters:
@@ -1483,7 +1483,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.6.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.6.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1505,7 +1505,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.32473.1.1.6.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.6.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1521,10 +1521,10 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.32473.1.1.6.1.2'
+                - '1.3.6.1.4.1.67518.1.1.6.1.2'
                 - '0'
                 - '{#DEVICE}'
-                - '1.3.6.1.4.1.32473.1.1.4.1.2'
+                - '1.3.6.1.4.1.67518.1.1.4.1.2'
                 - '0'
             - type: 'JAVASCRIPT'
               parameters:

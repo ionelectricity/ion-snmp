@@ -13,8 +13,8 @@ IMPORTS
         FROM SNMPv2-CONF;
 
 semitronicaIonMIB MODULE-IDENTITY
-    LAST-UPDATED "202610310000Z"
-    ORGANIZATION "Semitronica"
+    LAST-UPDATED "202611290000Z"
+    ORGANIZATION "Semitronica - Tecnologias em Microelectronica, Lda."
     CONTACT-INFO
         "Semitronica
         https://github.com/ionelectricity/ion-snmp/issues"
@@ -26,15 +26,13 @@ semitronicaIonMIB MODULE-IDENTITY
         UNITS clause names. A value the device doesn't report has no
         instance, and a device that doesn't answer keeps its rows but
         loses its measurements."
-    REVISION    "202610310000Z"
+    REVISION    "202611290000Z"
     DESCRIPTION
         "The first version."
     ::= { semitronica 1 }
 
--- TODO(sampaio96): 32473 is the enterprise number that RFC 5612 reserves for
--- documentation. Register Semitronica's own with IANA and put it here, and in
--- src/ion_snmp/objects.py.
-semitronica OBJECT IDENTIFIER ::= { enterprises 32473 }
+-- Semitronica's Private Enterprise Number, registered with IANA.
+semitronica OBJECT IDENTIFIER ::= { enterprises 67518 }
 
 ionObjects     OBJECT IDENTIFIER ::= { semitronicaIonMIB 1 }
 ionConformance OBJECT IDENTIFIER ::= { semitronicaIonMIB 2 }
