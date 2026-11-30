@@ -42,6 +42,23 @@ V3 = (
     "-v3", "-l", "authPriv", "-u", "monitor", "-a", "SHA", "-A", "auth-passphrase", "-x", "AES", "-X",
     "priv-passphrase",
 )
+# The README's SNMPv3 user authenticates with SHA-512, which net-snmp has since 5.8.
+V3_SHA512 = (
+    "-v3", "-l", "authPriv", "-u", "monitor512", "-a", "SHA-512", "-A", "auth-passphrase", "-x", "AES", "-X",
+    "priv-passphrase",
+)
+
+
+def net_snmp_version() -> tuple[int, ...]:
+    """snmpd's version, such as (5, 9, 3), or () when there is no snmpd or it doesn't say."""
+    if SNMPD is None:
+        return ()
+    done = subprocess.run([SNMPD, "-v"], capture_output=True, text=True, timeout=30)
+    match = re.search(r"NET-SNMP version:\s*([0-9]+(?:\.[0-9]+)*)", done.stdout + done.stderr)
+    return tuple(int(part) for part in match.group(1).split(".")) if match else ()
+
+
+SHA512 = net_snmp_version() >= (5, 8)
 
 # The handler as the ion-snmp command runs it, with the package from this repository.
 HANDLER = """\
@@ -51,8 +68,9 @@ from ion_snmp.__main__ import main
 sys.exit(main(["--log-file", {log!r}, {config!r}]))
 """
 
-# A varbind as net-snmp's tools print it with -On, such as: .1.3.6.1.4.1.67518.1.1.1.1.0 = STRING: "0.2.0"
-VARBIND = re.compile(r"(\.[0-9.]+) = ([A-Za-z0-9-]+): ?(.*)")
+# A varbind as net-snmp's tools print it with -On, such as: .1.3.6.1.4.1.67518.1.1.1.1.0 = STRING: "0.2.0". An empty
+# string comes without its type: .1.3.6.1.4.1.67518.1.1.4.1.6.1.1 = ""
+VARBIND = re.compile(r"(\.[0-9.]+) = (?:([A-Za-z0-9-]+): ?)?(.*)")
 
 Varbind = tuple[str, str, str]  # OID, type, value
 
@@ -78,6 +96,10 @@ def varbinds(output: str) -> list[Varbind]:
         match = VARBIND.fullmatch(line.strip())
         if match:
             name, kind, value = match.groups()
+            if kind is None:
+                if value != '""':
+                    continue
+                kind = "STRING"
             if kind == "STRING" and len(value) >= 2 and value[0] == value[-1] == '"':
                 value = value[1:-1]
             found.append((name, kind, value))
@@ -104,7 +126,9 @@ class Agent:
             "rwcommunity private 127.0.0.1\n"  # so that SETs reach the handler, which refuses them
             'createUser monitor SHA "auth-passphrase" AES "priv-passphrase"\n'
             "rouser monitor priv\n"
-            f"pass_persist {oid_text(MIB_ROOT)} {command}\n",
+            + ('createUser monitor512 SHA-512 "auth-passphrase" AES "priv-passphrase"\nrouser monitor512 priv\n'
+               if SHA512 else "")
+            + f"pass_persist {oid_text(MIB_ROOT)} {command}\n",
             encoding="utf-8",
         )
         self.log = tmp_path / "snmpd.log"
@@ -208,6 +232,10 @@ def test_snmpv2c_and_snmpv3_managers_read_the_devices(agent: Agent) -> None:
     assert kind == "Gauge32" and int(millivolts) > 0
     assert found[oid_text(oid("ionChannelEnergyImported", 1, 1))][0] == "Counter64"
     assert found[oid_text(oid("ionChannelDips", 1, 1))] == ("Counter32", "0")
+    assert found[oid_text(oid("ionChannelGroup", 1, 4))] == ("Gauge32", "4")  # each channel is a group of its own
+    assert found[oid_text(oid("ionRelayGroupChannels", 1, 4))] == ("STRING", "4")
+    assert found[oid_text(oid("ionRelayGroupMode", 1, 1))] == ("INTEGER", "1")  # schedule
+    assert found[oid_text(oid("ionRelayGroupModeCause", 1, 1))] == ("STRING", "")
     assert {"STRING", "INTEGER", "Gauge32", "Counter32", "Counter64"} <= {kind for kind, _ in found.values()}
 
     # SNMPv3 with authentication and encryption sees the same objects.
@@ -226,3 +254,11 @@ def test_snmpv2c_and_snmpv3_managers_read_the_devices(agent: Agent) -> None:
     agent.stop()
     log = agent.handler_log.read_text(encoding="utf-8")
     assert "Started for 1 relay and 1 HANblue" in log and "Traceback" not in log, agent.logs()
+
+
+@pytest.mark.skipif(not SHA512, reason="this snmpd is older than net-snmp 5.8, which brought SHA-512")
+def test_snmpv3_with_sha512_as_the_readme_sets_it_up(agent: Agent) -> None:
+    wait_for_readings(agent)
+    assert agent.get(V3_SHA512, "ionRelaySerialNumber", 1) == ("STRING", "SIM00001")
+    names = [name for name, _, _ in agent.walk("snmpwalk", V3_SHA512)]
+    assert oid_text(oid("ionRelayGroupMode", 1, 1)) in names and oid_text(oid("ionMeterName", 1)) in names
