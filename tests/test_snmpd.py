@@ -51,7 +51,7 @@ from ion_snmp.__main__ import main
 sys.exit(main(["--log-file", {log!r}, {config!r}]))
 """
 
-# A varbind as net-snmp's tools print it with -On, such as: .1.3.6.1.4.1.67518.1.1.1.1.0 = STRING: "0.1.0"
+# A varbind as net-snmp's tools print it with -On, such as: .1.3.6.1.4.1.67518.1.1.1.1.0 = STRING: "0.2.0"
 VARBIND = re.compile(r"(\.[0-9.]+) = ([A-Za-z0-9-]+): ?(.*)")
 
 Varbind = tuple[str, str, str]  # OID, type, value
@@ -217,7 +217,7 @@ def test_snmpv2c_and_snmpv3_managers_read_the_devices(agent: Agent) -> None:
     # Every object is read only. snmpd lets the community "private" write, so the SETs reach the handler, which
     # refuses them. net-snmp 5.6 sends a string's SET without its value and without the newline after it.
     writer = ("-v2c", "-c", "private")
-    for target, kind, value in ((oid("ionRelayName", 1), "s", "Hall"), (oid("ionChannelMode", 1, 1), "i", "1")):
+    for target, kind, value in ((oid("ionRelayName", 1), "s", "Hall"), (oid("ionRelayGroupMode", 1, 1), "i", "2")):
         refused = agent.ask("snmpset", writer, oid_text(target), kind, value)
         said = refused.stdout + refused.stderr
         assert refused.returncode != 0 and "notWritable" in said, said + agent.logs()

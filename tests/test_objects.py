@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import dataclasses
 
+from ion_lan import RelayMode
+
+from ion_snmp import __version__
 from ion_snmp.objects import (
     MIB_ROOT,
+    RELAY_GROUP_TABLE,
     SCALARS,
     TABLES,
     View,
@@ -18,7 +22,7 @@ from ion_snmp.objects import (
 )
 from ion_snmp.state import RelayState, Snapshot
 
-from .samples import four_channel_relay, meter, oid, snapshot
+from .samples import group, grouped_relay, meter, oid, snapshot
 
 
 def read(view: View, name: str, *index: int) -> tuple[str, str] | None:
@@ -45,26 +49,25 @@ def test_every_object_has_its_own_name_and_oid() -> None:
     assert len(set(oids)) == len(oids)
 
 
-def test_a_four_channel_relay() -> None:
+def test_a_relay() -> None:
     view = View(snapshot())
-    assert read(view, "ionAgentVersion") == ("string", "0.1.0")
+    assert read(view, "ionAgentVersion") == ("string", __version__)
     assert read(view, "ionRelayName", 1) == ("string", "Workshop")
     assert read(view, "ionRelayAddress", 1) == ("string", "192.168.1.50")
     assert read(view, "ionRelayReachable", 1) == ("integer", "1")  # TruthValue true
     assert read(view, "ionRelaySerialNumber", 1) == ("string", "SIM00001")
-    assert read(view, "ionRelayVariant", 1) == ("integer", "1")  # fourSinglePhase
-    assert read(view, "ionRelayFirmwareVersion", 1) == ("string", "1.4.2")
+    assert read(view, "ionRelayFirmwareVersion", 1) == ("string", "2.3.0")
+    assert read(view, "ionRelayControllerVersion", 1) == ("string", "1.4.2")
     assert read(view, "ionRelayStale", 1) == ("integer", "2")  # TruthValue false
     assert read(view, "ionRelayActivePower", 1) == ("integer", "1088")  # 950 - 812 + 0 + 950 W
     assert read(view, "ionRelayEnergyImported", 1) == ("counter64", "500002")  # 4 x 125000.4 Wh, rounded
     assert read(view, "ionRelayEnergyExported", 1) == ("counter64", "64000")
     assert read(view, "ionRelayFrequency", 1) == ("gauge", "50012")  # mHz
-    assert read(view, "ionRelayNeutralCurrent", 1) is None  # only a three-phase relay has a neutral
     assert read(view, "ionRelayPowerUps", 1) == ("counter", "0")
 
     assert read(view, "ionChannelName", 1, 1) == ("string", "Channel 1")
+    assert read(view, "ionChannelGroup", 1, 1) == ("gauge", "1")
     assert read(view, "ionChannelRelayOn", 1, 1) == ("integer", "1")
-    assert read(view, "ionChannelMode", 1, 1) == ("integer", "1")  # manual
     assert read(view, "ionChannelVoltage", 1, 1) == ("gauge", "230500")  # mV
     assert read(view, "ionChannelCurrent", 1, 1) == ("gauge", "4250")  # mA
     assert read(view, "ionChannelActivePower", 1, 1) == ("integer", "950")
@@ -75,32 +78,64 @@ def test_a_four_channel_relay() -> None:
     assert read(view, "ionChannelCurrentThd", 1, 1) == ("gauge", "1200")  # 12 %
     assert read(view, "ionChannelDips", 1, 1) == ("counter", "0")
 
-    # Channel 2 exports; channel 3 is off and follows its timetable; channel 4's firmware doesn't report the mode.
+    # Channel 2 exports; channel 3 is off, in group 3.
     assert read(view, "ionChannelActivePower", 1, 2) == ("integer", "-812")
     assert read(view, "ionChannelPowerFactor", 1, 2) == ("integer", "-970")
     assert read(view, "ionChannelEnergyExported", 1, 2) == ("counter64", "64000")
     assert read(view, "ionChannelRelayOn", 1, 3) == ("integer", "2")
-    assert read(view, "ionChannelMode", 1, 3) == ("integer", "2")  # timetable
-    assert read(view, "ionChannelMode", 1, 4) is None
+    assert [read(view, "ionChannelGroup", 1, n) for n in (2, 3, 4)] == [("gauge", "1"), ("gauge", "3"), ("gauge", "4")]
     assert read(view, "ionChannelName", 1, 5) is None
 
 
-def test_a_three_phase_relay() -> None:
+def test_relay_groups() -> None:
     view = View(snapshot())
-    assert read(view, "ionRelayVariant", 2) == ("integer", "2")  # threePhase
-    assert [read(view, "ionChannelName", 2, n) for n in (1, 2, 3, 4)] == [
-        ("string", "L1"), ("string", "L2"), ("string", "L3"), ("string", "N"),
-    ]
-    assert read(view, "ionRelayNeutralCurrent", 2) == ("gauge", "480")
-    assert read(view, "ionRelayActivePower", 2) == ("integer", "2850")  # L1 to L3
-    assert read(view, "ionChannelVoltage", 2, 4) == ("gauge", "1200")  # neutral to earth
+    # Group 1: channels 1 and 2, on its schedule. Group 2 has no channels, so it has no row.
+    assert read(view, "ionRelayGroupName", 1, 1) == ("string", "Group 1")
+    assert read(view, "ionRelayGroupChannels", 1, 1) == ("string", "1,2")
+    assert read(view, "ionRelayGroupOn", 1, 1) == ("integer", "1")
+    assert read(view, "ionRelayGroupMode", 1, 1) == ("integer", "1")  # schedule
+    assert read(view, "ionRelayGroupModeCause", 1, 1) == ("string", "")
+    assert read(view, "ionRelayGroupLocked", 1, 1) == ("integer", "2")
+    assert read(view, "ionRelayGroupName", 1, 2) is None
+    # Group 3: a protection tripped. Group 4: demand management.
+    assert read(view, "ionRelayGroupOn", 1, 3) == ("integer", "2")
+    assert read(view, "ionRelayGroupMode", 1, 3) == ("integer", "7")  # fault
+    assert read(view, "ionRelayGroupModeCause", 1, 3) == ("string", "overvoltage")
+    assert read(view, "ionRelayGroupLocked", 1, 3) == ("integer", "1")
+    assert read(view, "ionRelayGroupMode", 1, 4) == ("integer", "3")  # managed
+    assert read(view, "ionRelayGroupModeCause", 1, 4) == ("string", "demandcontrol")
+    assert read(view, "ionRelayGroupLocked", 1, 4) == ("integer", "2")
+    # The second relay: one group of all four channels, switched by hand on the panel.
+    assert read(view, "ionRelayGroupChannels", 2, 2) == ("string", "1,2,3,4")
+    assert read(view, "ionRelayGroupMode", 2, 2) == ("integer", "5")  # localControl
+    assert read(view, "ionRelayGroupLocked", 2, 2) == ("integer", "1")
+    assert [read(view, "ionChannelGroup", 2, n) for n in (1, 2, 3, 4)] == [("gauge", "2")] * 4
+    assert read(view, "ionRelayGroupName", 3, 1) is None  # a relay the agent has never reached has no groups
+
+
+def test_every_mode_has_its_number() -> None:
+    column = next(column for column in RELAY_GROUP_TABLE.columns if column.name == "ionRelayGroupMode")
+    assert dict(column.enum) == {
+        "schedule": 1, "manualOverride": 2, "managed": 3, "scheduleOverride": 4, "localControl": 5, "timetable": 6,
+        "fault": 7, "unknown": 8,
+    }
+    relay = grouped_relay()
+    assert relay.reading is not None
+    served = {}
+    for mode in RelayMode:
+        groups = (dataclasses.replace(relay.groups[0], mode=mode),)
+        reading = dataclasses.replace(relay.reading, groups=groups)
+        view = View(Snapshot(relays=[dataclasses.replace(relay, reading=reading, groups=groups)]))
+        served[mode] = read(view, "ionRelayGroupMode", 1, 1)
+    assert served[RelayMode.UNKNOWN] == ("integer", "8")
+    assert sorted(served.values()) == [("integer", str(n)) for n in range(1, 9)]  # each mode a number of its own
 
 
 def test_a_relay_the_agent_has_never_reached() -> None:
     view = View(snapshot())
     assert read(view, "ionRelayName", 3) == ("string", "Garage")
     assert read(view, "ionRelayReachable", 3) == ("integer", "2")
-    for name in ("ionRelaySerialNumber", "ionRelayVariant", "ionRelayStale", "ionRelayActivePower"):
+    for name in ("ionRelaySerialNumber", "ionRelayFirmwareVersion", "ionRelayStale", "ionRelayActivePower"):
         assert read(view, name, 3) is None, name
     assert read(view, "ionChannelName", 3, 1) is None  # no channels until the agent knows the relay
     assert read(view, "ionRelayPowerUps", 3) == ("counter", "0")
@@ -111,16 +146,33 @@ def test_a_relay_the_agent_has_never_reached() -> None:
 
 
 def test_a_relay_that_stopped_answering() -> None:
-    relay = dataclasses.replace(four_channel_relay(), reachable=False, reading=None)
+    relay = dataclasses.replace(grouped_relay(), reachable=False, reading=None)
     relay.voltage_events[2].dip = 3
     view = View(Snapshot(relays=[relay]))
     assert read(view, "ionRelayReachable", 1) == ("integer", "2")
     assert read(view, "ionRelaySerialNumber", 1) == ("string", "SIM00001")  # what the agent knows stays
     assert read(view, "ionChannelName", 1, 2) == ("string", "Channel 2")
+    assert read(view, "ionChannelGroup", 1, 3) == ("gauge", "3")
     assert read(view, "ionChannelDips", 1, 2) == ("counter", "3")
     for name in ("ionChannelVoltage", "ionChannelRelayOn"):
         assert read(view, name, 1, 2) is None, name  # but no old measurements
     assert read(view, "ionRelayActivePower", 1) is None
+    # The groups' rows stay, with their channels, but not their state.
+    assert read(view, "ionRelayGroupChannels", 1, 1) == ("string", "1,2")
+    for name in ("ionRelayGroupOn", "ionRelayGroupMode", "ionRelayGroupModeCause", "ionRelayGroupLocked"):
+        assert read(view, name, 1, 3) is None, name
+
+
+def test_a_relay_that_regrouped() -> None:
+    relay = grouped_relay()
+    groups = (group(1, (1,)), group(2, (2, 3, 4), on=False))
+    channels = tuple(dataclasses.replace(c, group=1 if c.channel == 1 else 2) for c in relay.reading.channels)
+    reading = dataclasses.replace(relay.reading, channels=channels, groups=groups)
+    view = View(Snapshot(relays=[dataclasses.replace(relay, reading=reading, groups=groups)]))
+    assert [read(view, "ionRelayGroupChannels", 1, n) for n in (1, 2, 3, 4)] == [
+        ("string", "1"), ("string", "2,3,4"), None, None,
+    ]
+    assert read(view, "ionChannelGroup", 1, 4) == ("gauge", "2")
 
 
 def test_a_meter() -> None:
@@ -142,6 +194,8 @@ def test_a_meter() -> None:
     assert read(view, "ionMeterPhaseName", 1, 2) == ("string", "L2")
     assert read(view, "ionMeterPhaseVoltage", 1, 2) == ("gauge", "229500")
     assert read(view, "ionMeterPhaseActivePower", 1, 3) == ("integer", "1030")
+    assert read(view, "ionMeterPhasePowerFactor", 1, 1) == ("integer", "950")
+    assert read(view, "ionMeterPhasePowerFactor", 1, 3) is None  # not reported for L3
     assert read(view, "ionMeterTariffName", 1, 1) == ("string", "Tariff 1")
     assert read(view, "ionMeterTariffEnergyImported", 1, 1) == ("counter64", "2481000")
     assert read(view, "ionMeterTariffEnergyExported", 1, 3) == ("counter64", "0")
@@ -169,7 +223,7 @@ def test_conversions_stay_within_their_types() -> None:
 
 
 def test_event_counts_wrap_like_counter32() -> None:
-    relay = four_channel_relay()
+    relay = grouped_relay()
     relay.voltage_events[1].swell = 2**32 + 5
     relay.power_ups = 7
     view = View(Snapshot(relays=[relay]))
@@ -178,7 +232,7 @@ def test_event_counts_wrap_like_counter32() -> None:
 
 
 def test_text_is_one_line_of_at_most_255_bytes() -> None:
-    relay = dataclasses.replace(four_channel_relay(), name="Line one\nline two", address="é" * 200)
+    relay = dataclasses.replace(grouped_relay(), name="Line one\nline two", address="é" * 200)
     view = View(Snapshot(relays=[relay]))
     assert read(view, "ionRelayName", 1) == ("string", "Line one line two")
     assert read(view, "ionRelayAddress", 1) == ("string", "é" * 127)  # 254 bytes: no half character
@@ -198,5 +252,6 @@ def test_a_walk_visits_every_instance_once_in_oid_order() -> None:
     # Tables are walked a column at a time: each relay's name, then each relay's address.
     assert view.next(oid("ionRelayName")).oid == oid("ionRelayName", 1)
     assert view.next(oid("ionRelayName", 3)).oid == oid("ionRelayAddress", 1)
-    assert view.next(oid("ionChannelName", 2, 4)).oid == oid("ionChannelRelayOn", 1, 1)  # relay 3 has no channels
+    assert view.next(oid("ionChannelName", 2, 4)).oid == oid("ionChannelGroup", 1, 1)  # relay 3 has no channels
+    assert view.next(oid("ionRelayGroupName", 1, 4)).oid == oid("ionRelayGroupName", 2, 2)  # each relay's groups
     assert view.next(MIB_ROOT[:-1] + (2,)) is None  # past the module

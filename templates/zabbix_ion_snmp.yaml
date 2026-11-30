@@ -10,15 +10,15 @@ zabbix_export:
       description: |
         The iON Smart Relays and HANblue meter readers that an ion-snmp agent reads. Link this template to the host that runs snmpd with ion-snmp, and give that host an SNMP interface (SNMPv2c or SNMPv3).
 
-        Zabbix walks each of the agent's tables every {$ION.INTERVAL}. From the walks it discovers the relays and their channels, and the HANblue meter readers with their meters' phases and tariffs.
+        Zabbix walks each of the agent's tables every {$ION.INTERVAL}. From the walks it discovers the relays with their channels and relay groups, and the HANblue meter readers with their meters' phases and tariffs.
 
         MIBs used:
         SEMITRONICA-ION-MIB
 
-        Written by ion-snmp 0.1.0 (python -m ion_snmp.zabbix). Setup: https://github.com/ionelectricity/ion-snmp
+        Written by ion-snmp 0.2.0 (python -m ion_snmp.zabbix). Setup: https://github.com/ionelectricity/ion-snmp
       vendor:
         name: 'Semitrónica'
-        version: '0.1.0'
+        version: '0.2.0'
       groups:
         - name: 'Templates/Power'
       items:
@@ -88,10 +88,25 @@ zabbix_export:
           tags:
             - tag: 'component'
               value: 'raw'
+        - uuid: 'e5cfaab422024069a5bf27f67c78c53c'
+          name: 'SNMP walk of ionRelayGroupTable'
+          type: 'SNMP_AGENT'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.4.1,1.3.6.1.4.1.67518.1.1.2.1.2]'
+          key: 'ion.relay.group.walk'
+          delay: '{$ION.INTERVAL}'
+          history: '0'
+          trends: '0'
+          value_type: 'TEXT'
+          description: |-
+            MIB: SEMITRONICA-ION-MIB
+            All of ionRelayGroupTable in one walk, with the names in ionRelayName. The items of its rows take their values from it.
+          tags:
+            - tag: 'component'
+              value: 'raw'
         - uuid: 'e56fc73bf8f448709eca5deb564fe450'
           name: 'SNMP walk of ionMeterTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.4.1]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.5.1]'
           key: 'ion.meter.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -106,7 +121,7 @@ zabbix_export:
         - uuid: '800697c9a1d94dff8be7814ba8ed3bff'
           name: 'SNMP walk of ionMeterPhaseTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.5.1,1.3.6.1.4.1.67518.1.1.4.1.2]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.6.1,1.3.6.1.4.1.67518.1.1.5.1.2]'
           key: 'ion.meter.phase.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -121,7 +136,7 @@ zabbix_export:
         - uuid: 'cf6c6c293afb425ea0a76153e32830f9'
           name: 'SNMP walk of ionMeterTariffTable'
           type: 'SNMP_AGENT'
-          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.6.1,1.3.6.1.4.1.67518.1.1.4.1.2]'
+          snmp_oid: 'walk[1.3.6.1.4.1.67518.1.1.7.1,1.3.6.1.4.1.67518.1.1.5.1.2]'
           key: 'ion.meter.tariff.walk'
           delay: '{$ION.INTERVAL}'
           history: '0'
@@ -224,29 +239,6 @@ zabbix_export:
                   value: 'relay'
                 - tag: 'relay'
                   value: '{#NAME}'
-            - uuid: 'fe0d15b1eeb8439db31a6a98228b0b01'
-              name: 'Relay {#NAME}: Variant'
-              type: 'DEPENDENT'
-              key: 'ion.relay.variant[{#SNMPINDEX}]'
-              delay: '0'
-              valuemap:
-                name: 'SEMITRONICA-ION-MIB::ionRelayVariant'
-              description: |-
-                MIB: SEMITRONICA-ION-MIB::ionRelayVariant
-                Four independent single-phase channels, or a three-phase relay whose channels 1 to 3 are L1 to L3 and whose channel 4 is the neutral.
-              preprocessing:
-                - type: 'SNMP_WALK_VALUE'
-                  parameters:
-                    - '1.3.6.1.4.1.67518.1.1.2.1.6.{#SNMPINDEX}'
-                    - '0'
-                  error_handler: 'DISCARD_VALUE'
-              master_item:
-                key: 'ion.relay.walk'
-              tags:
-                - tag: 'component'
-                  value: 'relay'
-                - tag: 'relay'
-                  value: '{#NAME}'
             - uuid: '4fba25a9960943258d4a8ed03c6cdb22'
               name: 'Relay {#NAME}: Firmware version'
               type: 'DEPENDENT'
@@ -256,7 +248,33 @@ zabbix_export:
               value_type: 'CHAR'
               description: |-
                 MIB: SEMITRONICA-ION-MIB::ionRelayFirmwareVersion
-                The version of the relay's measuring firmware.
+                The version of the relay's firmware: the part that serves its local network API. No instance when the relay doesn't say.
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.2.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+                - type: 'DISCARD_UNCHANGED_HEARTBEAT'
+                  parameters:
+                    - '1d'
+              master_item:
+                key: 'ion.relay.walk'
+              tags:
+                - tag: 'component'
+                  value: 'relay'
+                - tag: 'relay'
+                  value: '{#NAME}'
+            - uuid: '500b9384f5cc49cba1e4c84f518aef7f'
+              name: 'Relay {#NAME}: Controller version'
+              type: 'DEPENDENT'
+              key: 'ion.relay.controller_version[{#SNMPINDEX}]'
+              delay: '0'
+              trends: '0'
+              value_type: 'CHAR'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionRelayControllerVersion
+                The version of the firmware of the relay's measuring chip, which measures the channels and switches their relays. No instance when the relay doesn't say.
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
@@ -311,7 +329,7 @@ zabbix_export:
               units: 'W'
               description: |-
                 MIB: SEMITRONICA-ION-MIB::ionRelayActivePower
-                The relay's active power, summed over its channels (L1 to L3 on a three-phase relay), in watts: negative while exporting, from a solar inverter for example.
+                The relay's active power, summed over its four channels, in watts: negative while exporting, from a solar inverter for example.
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
@@ -396,33 +414,6 @@ zabbix_export:
                   value: 'relay'
                 - tag: 'relay'
                   value: '{#NAME}'
-            - uuid: '9a7127c35eb340b9b2e199d8251eef60'
-              name: 'Relay {#NAME}: Neutral current'
-              type: 'DEPENDENT'
-              key: 'ion.relay.neutral_current[{#SNMPINDEX}]'
-              delay: '0'
-              value_type: 'FLOAT'
-              units: 'A'
-              description: |-
-                MIB: SEMITRONICA-ION-MIB::ionRelayNeutralCurrent
-                The current in the neutral of a three-phase relay (no instance on a four-channel relay), in milliamperes.
-                This item stores it in A: the MIB's value times 0.001.
-              preprocessing:
-                - type: 'SNMP_WALK_VALUE'
-                  parameters:
-                    - '1.3.6.1.4.1.67518.1.1.2.1.13.{#SNMPINDEX}'
-                    - '0'
-                  error_handler: 'DISCARD_VALUE'
-                - type: 'MULTIPLIER'
-                  parameters:
-                    - '0.001'
-              master_item:
-                key: 'ion.relay.walk'
-              tags:
-                - tag: 'component'
-                  value: 'relay'
-                - tag: 'relay'
-                  value: '{#NAME}'
             - uuid: 'e7841352e83842c488946956a76597d3'
               name: 'Relay {#NAME}: Power-ups'
               type: 'DEPENDENT'
@@ -434,7 +425,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.2.1.14.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.13.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -455,7 +446,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.2.1.15.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.2.1.14.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -480,18 +471,16 @@ zabbix_export:
           delay: '0'
           description: |-
             MIB: SEMITRONICA-ION-MIB::ionChannelTable
-            The four channels of each relay the agent has reached. On a three-phase relay, channels 1 to 3 are L1 to L3 and channel 4 is the neutral.
+            The four channels of each relay the agent has reached, with their measurements.
           item_prototypes:
-            - uuid: '0c2ad25ac3a143bbaac567ab153235b5'
-              name: 'Relay {#DEVICE}, {#NAME}: Relay on'
+            - uuid: '0bb2137edf154de5ab64cea6a394ca56'
+              name: 'Relay {#DEVICE}, {#NAME}: Group'
               type: 'DEPENDENT'
-              key: 'ion.channel.relay_on[{#SNMPINDEX}]'
+              key: 'ion.channel.group[{#SNMPINDEX}]'
               delay: '0'
-              valuemap:
-                name: 'SNMPv2-TC::TruthValue'
               description: |-
-                MIB: SEMITRONICA-ION-MIB::ionChannelRelayOn
-                Whether the channel's relay is closed, so that power flows.
+                MIB: SEMITRONICA-ION-MIB::ionChannelGroup
+                The relay group the channel is in, as in ionRelayGroupTable. It stays while the relay doesn't answer.
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
@@ -505,16 +494,16 @@ zabbix_export:
                   value: 'channel'
                 - tag: 'relay'
                   value: '{#DEVICE}'
-            - uuid: '33c56940fbb24053ae542b275bac22b2'
-              name: 'Relay {#DEVICE}, {#NAME}: Mode'
+            - uuid: '0c2ad25ac3a143bbaac567ab153235b5'
+              name: 'Relay {#DEVICE}, {#NAME}: Relay on'
               type: 'DEPENDENT'
-              key: 'ion.channel.mode[{#SNMPINDEX}]'
+              key: 'ion.channel.relay_on[{#SNMPINDEX}]'
               delay: '0'
               valuemap:
-                name: 'SEMITRONICA-ION-MIB::ionChannelMode'
+                name: 'SNMPv2-TC::TruthValue'
               description: |-
-                MIB: SEMITRONICA-ION-MIB::ionChannelMode
-                What controls the channel's relay: switch commands (manual), or the timetable stored in the relay. No instance when the firmware doesn't report it.
+                MIB: SEMITRONICA-ION-MIB::ionChannelRelayOn
+                Whether the channel's relay is closed, so that power flows.
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
@@ -537,7 +526,7 @@ zabbix_export:
               units: 'V'
               description: |-
                 MIB: SEMITRONICA-ION-MIB::ionChannelVoltage
-                The channel's RMS voltage (neutral to earth on channel 4 of a three-phase relay), in millivolts.
+                The channel's RMS voltage, in millivolts.
                 This item stores it in V: the MIB's value times 0.001.
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
@@ -914,6 +903,175 @@ zabbix_export:
                       });
                   });
                   return JSON.stringify(named);
+        - uuid: '25152914f7374673bb7866b12779a52b'
+          name: 'Relay group discovery'
+          type: 'DEPENDENT'
+          key: 'ion.relay.group.discovery'
+          delay: '0'
+          description: |-
+            MIB: SEMITRONICA-ION-MIB::ionRelayGroupTable
+            The relay groups of each relay. A relay switches its channels in groups: each channel is in one group, the channels of a group switch together, and each group has one mode. A group exists while a channel is in it, so a relay has one to four. An installer sets the groups up; when they change, rows come and go. A row stays while its relay doesn't answer; its state then has no instances.
+          item_prototypes:
+            - uuid: 'df8f741784da4bc397822309d907661c'
+              name: 'Relay {#DEVICE}, {#NAME}: Channels'
+              type: 'DEPENDENT'
+              key: 'ion.relay.group.channels[{#SNMPINDEX}]'
+              delay: '0'
+              trends: '0'
+              value_type: 'CHAR'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionRelayGroupChannels
+                The channels in the group, in order and separated by commas, such as 1,2,3.
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.4.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+                - type: 'DISCARD_UNCHANGED_HEARTBEAT'
+                  parameters:
+                    - '1d'
+              master_item:
+                key: 'ion.relay.group.walk'
+              tags:
+                - tag: 'component'
+                  value: 'group'
+                - tag: 'relay'
+                  value: '{#DEVICE}'
+            - uuid: '3518976998d14c73a772f5855c4a9e11'
+              name: 'Relay {#DEVICE}, {#NAME}: On'
+              type: 'DEPENDENT'
+              key: 'ion.relay.group.on[{#SNMPINDEX}]'
+              delay: '0'
+              valuemap:
+                name: 'SNMPv2-TC::TruthValue'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionRelayGroupOn
+                Whether the group's relays are on (closed), as the relay reports them.
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.4.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+              master_item:
+                key: 'ion.relay.group.walk'
+              tags:
+                - tag: 'component'
+                  value: 'group'
+                - tag: 'relay'
+                  value: '{#DEVICE}'
+            - uuid: 'd18c9d48d394460f969b490414d28a96'
+              name: 'Relay {#DEVICE}, {#NAME}: Mode'
+              type: 'DEPENDENT'
+              key: 'ion.relay.group.mode[{#SNMPINDEX}]'
+              delay: '0'
+              valuemap:
+                name: 'SEMITRONICA-ION-MIB::ionRelayGroupMode'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionRelayGroupMode
+                What drives the group: its schedule (schedule), switch commands (manualOverride), the relay's demand management (managed), a switch command on top of the schedule until the schedule's next event (scheduleOverride), a switch on the relay's panel (localControl), the measuring chip's own timetable (timetable), a protection that tripped (fault), or a mode the agent doesn't know (unknown).
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.4.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+              master_item:
+                key: 'ion.relay.group.walk'
+              tags:
+                - tag: 'component'
+                  value: 'group'
+                - tag: 'relay'
+                  value: '{#DEVICE}'
+              trigger_prototypes:
+                - uuid: 'f987faaa831344e99fa4fde3173194d7'
+                  expression: 'last(/iON Smart Relay and HANblue by SNMP/ion.relay.group.mode[{#SNMPINDEX}])=7'
+                  name: 'Relay {#DEVICE}, {#NAME}: Protection tripped'
+                  priority: 'HIGH'
+                  description: 'A protection of the relay tripped and opened the group''s relays: the group''s Mode cause item says which. The group is locked, and takes no command until it is released, which puts it in manual override. Find out why it tripped before releasing it.'
+                - uuid: '986c5842338b4aa380015380bd6d399c'
+                  expression: 'last(/iON Smart Relay and HANblue by SNMP/ion.relay.group.mode[{#SNMPINDEX}])=5'
+                  name: 'Relay {#DEVICE}, {#NAME}: Switched on the panel'
+                  priority: 'WARNING'
+                  description: 'Someone switched the group by hand on the relay''s panel. The group is locked, and takes no command from the network until it is released, which puts it in manual override.'
+            - uuid: '277c49d0f22a44faa82c4e2fe55de77d'
+              name: 'Relay {#DEVICE}, {#NAME}: Mode cause'
+              type: 'DEPENDENT'
+              key: 'ion.relay.group.mode_cause[{#SNMPINDEX}]'
+              delay: '0'
+              trends: '0'
+              value_type: 'CHAR'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionRelayGroupModeCause
+                Why demand management acted, or which protection tripped, as the relay names it: demandcontrol or overvoltage, for example. Empty when the mode has no cause.
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.4.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+                - type: 'DISCARD_UNCHANGED_HEARTBEAT'
+                  parameters:
+                    - '1d'
+              master_item:
+                key: 'ion.relay.group.walk'
+              tags:
+                - tag: 'component'
+                  value: 'group'
+                - tag: 'relay'
+                  value: '{#DEVICE}'
+            - uuid: '1b4cbdfb208b4a448576c524dbb7e12f'
+              name: 'Relay {#DEVICE}, {#NAME}: Locked'
+              type: 'DEPENDENT'
+              key: 'ion.relay.group.locked[{#SNMPINDEX}]'
+              delay: '0'
+              valuemap:
+                name: 'SNMPv2-TC::TruthValue'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionRelayGroupLocked
+                Whether the group is locked: a protection tripped (fault) or someone switched it on the panel (localControl). A locked group takes no command until it is released, which puts it in manual override.
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.4.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+              master_item:
+                key: 'ion.relay.group.walk'
+              tags:
+                - tag: 'component'
+                  value: 'group'
+                - tag: 'relay'
+                  value: '{#DEVICE}'
+          master_item:
+            key: 'ion.relay.group.walk'
+          preprocessing:
+            - type: 'SNMP_WALK_TO_JSON'
+              parameters:
+                - '{#NAME}'
+                - '1.3.6.1.4.1.67518.1.1.4.1.2'
+                - '0'
+                - '{#DEVICE}'
+                - '1.3.6.1.4.1.67518.1.1.2.1.2'
+                - '0'
+            - type: 'JAVASCRIPT'
+              parameters:
+                - |-
+                  var rows = JSON.parse(value), devices = {}, named = [];
+                  rows.forEach(function (row) {
+                      if (row['{#DEVICE}'] !== undefined) devices[row['{#SNMPINDEX}']] = row['{#DEVICE}'];
+                  });
+                  rows.forEach(function (row) {
+                      if (row['{#NAME}'] === undefined) return;
+                      var device = row['{#SNMPINDEX}'].split('.')[0];
+                      named.push({
+                          '{#SNMPINDEX}': row['{#SNMPINDEX}'],
+                          '{#NAME}': row['{#NAME}'],
+                          '{#DEVICE}': devices[device] === undefined ? device : devices[device]
+                      });
+                  });
+                  return JSON.stringify(named);
         - uuid: '1f796ea65da94164936a748ec778d97a'
           name: 'HANblue discovery'
           type: 'DEPENDENT'
@@ -936,7 +1094,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -962,7 +1120,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -991,7 +1149,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.5.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.5.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'DISCARD_UNCHANGED_HEARTBEAT'
@@ -1017,7 +1175,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.6.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.6.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1040,7 +1198,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.7.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.7.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1069,7 +1227,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.8.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.8.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1092,7 +1250,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.9.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.9.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1114,7 +1272,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.10.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.10.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1138,7 +1296,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.11.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.11.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1164,7 +1322,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.12.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.12.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1191,7 +1349,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.13.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.13.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1218,7 +1376,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.14.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.14.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1243,7 +1401,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.15.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.15.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1265,7 +1423,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.16.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.16.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1287,7 +1445,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.17.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.17.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1309,7 +1467,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.18.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.18.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1330,7 +1488,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.4.1.19.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.5.1.19.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1346,7 +1504,7 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.67518.1.1.4.1.2'
+                - '1.3.6.1.4.1.67518.1.1.5.1.2'
                 - '0'
         - uuid: '177c86d2bd6a4e4c9be9319b43500250'
           name: 'Meter phase discovery'
@@ -1371,7 +1529,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.5.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.6.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1398,7 +1556,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.5.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.6.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
                 - type: 'MULTIPLIER'
@@ -1424,9 +1582,35 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.5.1.5.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.6.1.5.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
+              master_item:
+                key: 'ion.meter.phase.walk'
+              tags:
+                - tag: 'component'
+                  value: 'phase'
+                - tag: 'hanblue'
+                  value: '{#DEVICE}'
+            - uuid: 'b636fb88a17941dca8fa7ba2450b487c'
+              name: 'HANblue {#DEVICE}, {#NAME}: Power factor'
+              type: 'DEPENDENT'
+              key: 'ion.meter.phase.power_factor[{#SNMPINDEX}]'
+              delay: '0'
+              value_type: 'FLOAT'
+              description: |-
+                MIB: SEMITRONICA-ION-MIB::ionMeterPhasePowerFactor
+                The phase's power factor, in thousandths: 1000 is a power factor of 1.
+                This item stores it as a plain number: the MIB's value times 0.001.
+              preprocessing:
+                - type: 'SNMP_WALK_VALUE'
+                  parameters:
+                    - '1.3.6.1.4.1.67518.1.1.6.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: 'DISCARD_VALUE'
+                - type: 'MULTIPLIER'
+                  parameters:
+                    - '0.001'
               master_item:
                 key: 'ion.meter.phase.walk'
               tags:
@@ -1440,10 +1624,10 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.67518.1.1.5.1.2'
+                - '1.3.6.1.4.1.67518.1.1.6.1.2'
                 - '0'
                 - '{#DEVICE}'
-                - '1.3.6.1.4.1.67518.1.1.4.1.2'
+                - '1.3.6.1.4.1.67518.1.1.5.1.2'
                 - '0'
             - type: 'JAVASCRIPT'
               parameters:
@@ -1483,7 +1667,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.6.1.3.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.7.1.3.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1505,7 +1689,7 @@ zabbix_export:
               preprocessing:
                 - type: 'SNMP_WALK_VALUE'
                   parameters:
-                    - '1.3.6.1.4.1.67518.1.1.6.1.4.{#SNMPINDEX}'
+                    - '1.3.6.1.4.1.67518.1.1.7.1.4.{#SNMPINDEX}'
                     - '0'
                   error_handler: 'DISCARD_VALUE'
               master_item:
@@ -1521,10 +1705,10 @@ zabbix_export:
             - type: 'SNMP_WALK_TO_JSON'
               parameters:
                 - '{#NAME}'
-                - '1.3.6.1.4.1.67518.1.1.6.1.2'
+                - '1.3.6.1.4.1.67518.1.1.7.1.2'
                 - '0'
                 - '{#DEVICE}'
-                - '1.3.6.1.4.1.67518.1.1.4.1.2'
+                - '1.3.6.1.4.1.67518.1.1.5.1.2'
                 - '0'
             - type: 'JAVASCRIPT'
               parameters:
@@ -1563,20 +1747,25 @@ zabbix_export:
               newvalue: 'true'
             - value: '2'
               newvalue: 'false'
-        - uuid: '2b15c0f93e5246a597a9ed0cafb1311e'
-          name: 'SEMITRONICA-ION-MIB::ionRelayVariant'
+        - uuid: '9ba5febae8ed4d48a705d6d1bf5671bd'
+          name: 'SEMITRONICA-ION-MIB::ionRelayGroupMode'
           mappings:
             - value: '1'
-              newvalue: 'fourSinglePhase'
+              newvalue: 'schedule'
             - value: '2'
-              newvalue: 'threePhase'
-        - uuid: 'ebb984a206554fb1833a1b4e09dbcea6'
-          name: 'SEMITRONICA-ION-MIB::ionChannelMode'
-          mappings:
-            - value: '1'
-              newvalue: 'manual'
-            - value: '2'
+              newvalue: 'manualOverride'
+            - value: '3'
+              newvalue: 'managed'
+            - value: '4'
+              newvalue: 'scheduleOverride'
+            - value: '5'
+              newvalue: 'localControl'
+            - value: '6'
               newvalue: 'timetable'
+            - value: '7'
+              newvalue: 'fault'
+            - value: '8'
+              newvalue: 'unknown'
         - uuid: '8c8407f2b1cc4fbc89230a6571b19b8d'
           name: 'zabbix.host.available'
           mappings:

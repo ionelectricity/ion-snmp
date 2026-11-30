@@ -13,7 +13,7 @@ IMPORTS
         FROM SNMPv2-CONF;
 
 semitronicaIonMIB MODULE-IDENTITY
-    LAST-UPDATED "202611290000Z"
+    LAST-UPDATED "202611300000Z"
     ORGANIZATION "Semitronica - Tecnologias em Microelectronica, Lda."
     CONTACT-INFO
         "Semitronica
@@ -26,7 +26,7 @@ semitronicaIonMIB MODULE-IDENTITY
         UNITS clause names. A value the device doesn't report has no
         instance, and a device that doesn't answer keeps its rows but
         loses its measurements."
-    REVISION    "202611290000Z"
+    REVISION    "202611300000Z"
     DESCRIPTION
         "The first version."
     ::= { semitronica 1 }
@@ -72,21 +72,20 @@ ionRelayEntry OBJECT-TYPE
     ::= { ionRelayTable 1 }
 
 IonRelayEntry ::= SEQUENCE {
-    ionRelayIndex            Unsigned32,
-    ionRelayName             DisplayString,
-    ionRelayAddress          DisplayString,
-    ionRelayReachable        TruthValue,
-    ionRelaySerialNumber     DisplayString,
-    ionRelayVariant          INTEGER,
-    ionRelayFirmwareVersion  DisplayString,
-    ionRelayStale            TruthValue,
-    ionRelayActivePower      Integer32,
-    ionRelayEnergyImported   Counter64,
-    ionRelayEnergyExported   Counter64,
-    ionRelayFrequency        Gauge32,
-    ionRelayNeutralCurrent   Gauge32,
-    ionRelayPowerUps         Counter32,
-    ionRelayClockChanges     Counter32
+    ionRelayIndex              Unsigned32,
+    ionRelayName               DisplayString,
+    ionRelayAddress            DisplayString,
+    ionRelayReachable          TruthValue,
+    ionRelaySerialNumber       DisplayString,
+    ionRelayFirmwareVersion    DisplayString,
+    ionRelayControllerVersion  DisplayString,
+    ionRelayStale              TruthValue,
+    ionRelayActivePower        Integer32,
+    ionRelayEnergyImported     Counter64,
+    ionRelayEnergyExported     Counter64,
+    ionRelayFrequency          Gauge32,
+    ionRelayPowerUps           Counter32,
+    ionRelayClockChanges       Counter32
 }
 
 ionRelayIndex OBJECT-TYPE
@@ -131,22 +130,23 @@ ionRelaySerialNumber OBJECT-TYPE
         "The serial number printed on the relay."
     ::= { ionRelayEntry 5 }
 
-ionRelayVariant OBJECT-TYPE
-    SYNTAX      INTEGER { fourSinglePhase(1), threePhase(2) }
-    MAX-ACCESS  read-only
-    STATUS      current
-    DESCRIPTION
-        "Four independent single-phase channels, or a three-phase relay
-        whose channels 1 to 3 are L1 to L3 and whose channel 4 is the
-        neutral."
-    ::= { ionRelayEntry 6 }
-
 ionRelayFirmwareVersion OBJECT-TYPE
     SYNTAX      DisplayString (SIZE (0..255))
     MAX-ACCESS  read-only
     STATUS      current
     DESCRIPTION
-        "The version of the relay's measuring firmware."
+        "The version of the relay's firmware: the part that serves its
+        local network API. No instance when the relay doesn't say."
+    ::= { ionRelayEntry 6 }
+
+ionRelayControllerVersion OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The version of the firmware of the relay's measuring chip,
+        which measures the channels and switches their relays. No
+        instance when the relay doesn't say."
     ::= { ionRelayEntry 7 }
 
 ionRelayStale OBJECT-TYPE
@@ -164,9 +164,9 @@ ionRelayActivePower OBJECT-TYPE
     MAX-ACCESS  read-only
     STATUS      current
     DESCRIPTION
-        "The relay's active power, summed over its channels (L1 to L3 on
-        a three-phase relay), in watts: negative while exporting, from
-        a solar inverter for example."
+        "The relay's active power, summed over its four channels, in
+        watts: negative while exporting, from a solar inverter for
+        example."
     ::= { ionRelayEntry 9 }
 
 ionRelayEnergyImported OBJECT-TYPE
@@ -198,23 +198,13 @@ ionRelayFrequency OBJECT-TYPE
         "The frequency of the supply, in millihertz."
     ::= { ionRelayEntry 12 }
 
-ionRelayNeutralCurrent OBJECT-TYPE
-    SYNTAX      Gauge32
-    UNITS       "mA"
-    MAX-ACCESS  read-only
-    STATUS      current
-    DESCRIPTION
-        "The current in the neutral of a three-phase relay (no instance
-        on a four-channel relay), in milliamperes."
-    ::= { ionRelayEntry 13 }
-
 ionRelayPowerUps OBJECT-TYPE
     SYNTAX      Counter32
     MAX-ACCESS  read-only
     STATUS      current
     DESCRIPTION
         "The number of times the relay started since the agent started."
-    ::= { ionRelayEntry 14 }
+    ::= { ionRelayEntry 13 }
 
 ionRelayClockChanges OBJECT-TYPE
     SYNTAX      Counter32
@@ -223,7 +213,7 @@ ionRelayClockChanges OBJECT-TYPE
     DESCRIPTION
         "The number of times the relay's clock was set or synchronized
         since the agent started."
-    ::= { ionRelayEntry 15 }
+    ::= { ionRelayEntry 14 }
 
 -- The relays' channels
 
@@ -232,9 +222,8 @@ ionChannelTable OBJECT-TYPE
     MAX-ACCESS  not-accessible
     STATUS      current
     DESCRIPTION
-        "The four channels of each relay the agent has reached. On a
-        three-phase relay, channels 1 to 3 are L1 to L3 and channel 4
-        is the neutral."
+        "The four channels of each relay the agent has reached, with
+        their measurements."
     ::= { ionObjects 3 }
 
 ionChannelEntry OBJECT-TYPE
@@ -249,8 +238,8 @@ ionChannelEntry OBJECT-TYPE
 IonChannelEntry ::= SEQUENCE {
     ionChannelIndex                Unsigned32,
     ionChannelName                 DisplayString,
+    ionChannelGroup                Unsigned32,
     ionChannelRelayOn              TruthValue,
-    ionChannelMode                 INTEGER,
     ionChannelVoltage              Gauge32,
     ionChannelCurrent              Gauge32,
     ionChannelActivePower          Integer32,
@@ -280,9 +269,17 @@ ionChannelName OBJECT-TYPE
     MAX-ACCESS  read-only
     STATUS      current
     DESCRIPTION
-        "The channel's name: Channel 1 to Channel 4, or L1, L2, L3 and N
-        on a three-phase relay."
+        "The channel's name: Channel 1 to Channel 4."
     ::= { ionChannelEntry 2 }
+
+ionChannelGroup OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..4)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The relay group the channel is in, as in ionRelayGroupTable. It
+        stays while the relay doesn't answer."
+    ::= { ionChannelEntry 3 }
 
 ionChannelRelayOn OBJECT-TYPE
     SYNTAX      TruthValue
@@ -290,16 +287,6 @@ ionChannelRelayOn OBJECT-TYPE
     STATUS      current
     DESCRIPTION
         "Whether the channel's relay is closed, so that power flows."
-    ::= { ionChannelEntry 3 }
-
-ionChannelMode OBJECT-TYPE
-    SYNTAX      INTEGER { manual(1), timetable(2) }
-    MAX-ACCESS  read-only
-    STATUS      current
-    DESCRIPTION
-        "What controls the channel's relay: switch commands (manual), or
-        the timetable stored in the relay. No instance when the
-        firmware doesn't report it."
     ::= { ionChannelEntry 4 }
 
 ionChannelVoltage OBJECT-TYPE
@@ -308,8 +295,7 @@ ionChannelVoltage OBJECT-TYPE
     MAX-ACCESS  read-only
     STATUS      current
     DESCRIPTION
-        "The channel's RMS voltage (neutral to earth on channel 4 of a
-        three-phase relay), in millivolts."
+        "The channel's RMS voltage, in millivolts."
     ::= { ionChannelEntry 5 }
 
 ionChannelCurrent OBJECT-TYPE
@@ -435,6 +421,119 @@ ionChannelOtherVoltageEvents OBJECT-TYPE
         since the agent started, from the relay's power-quality log."
     ::= { ionChannelEntry 18 }
 
+-- The relays' relay groups
+
+ionRelayGroupTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IonRelayGroupEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The relay groups of each relay. A relay switches its channels
+        in groups: each channel is in one group, the channels of a
+        group switch together, and each group has one mode. A group
+        exists while a channel is in it, so a relay has one to four. An
+        installer sets the groups up; when they change, rows come and
+        go. A row stays while its relay doesn't answer; its state then
+        has no instances."
+    ::= { ionObjects 4 }
+
+ionRelayGroupEntry OBJECT-TYPE
+    SYNTAX      IonRelayGroupEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "One row of ionRelayGroupTable."
+    INDEX       { ionRelayIndex, ionRelayGroupIndex }
+    ::= { ionRelayGroupTable 1 }
+
+IonRelayGroupEntry ::= SEQUENCE {
+    ionRelayGroupIndex      Unsigned32,
+    ionRelayGroupName       DisplayString,
+    ionRelayGroupChannels   DisplayString,
+    ionRelayGroupOn         TruthValue,
+    ionRelayGroupMode       INTEGER,
+    ionRelayGroupModeCause  DisplayString,
+    ionRelayGroupLocked     TruthValue
+}
+
+ionRelayGroupIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..4)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The group's number, 1 to 4."
+    ::= { ionRelayGroupEntry 1 }
+
+ionRelayGroupName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The group's name: Group 1 to Group 4."
+    ::= { ionRelayGroupEntry 2 }
+
+ionRelayGroupChannels OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The channels in the group, in order and separated by commas,
+        such as 1,2,3."
+    ::= { ionRelayGroupEntry 3 }
+
+ionRelayGroupOn OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the group's relays are on (closed), as the relay
+        reports them."
+    ::= { ionRelayGroupEntry 4 }
+
+ionRelayGroupMode OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    schedule(1),
+                    manualOverride(2),
+                    managed(3),
+                    scheduleOverride(4),
+                    localControl(5),
+                    timetable(6),
+                    fault(7),
+                    unknown(8)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "What drives the group: its schedule (schedule), switch commands
+        (manualOverride), the relay's demand management (managed), a
+        switch command on top of the schedule until the schedule's next
+        event (scheduleOverride), a switch on the relay's panel
+        (localControl), the measuring chip's own timetable (timetable),
+        a protection that tripped (fault), or a mode the agent doesn't
+        know (unknown)."
+    ::= { ionRelayGroupEntry 5 }
+
+ionRelayGroupModeCause OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Why demand management acted, or which protection tripped, as
+        the relay names it: demandcontrol or overvoltage, for example.
+        Empty when the mode has no cause."
+    ::= { ionRelayGroupEntry 6 }
+
+ionRelayGroupLocked OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Whether the group is locked: a protection tripped (fault) or
+        someone switched it on the panel (localControl). A locked group
+        takes no command until it is released, which puts it in manual
+        override."
+    ::= { ionRelayGroupEntry 7 }
+
 -- HANblue meter readers, and the meters they read
 
 ionMeterTable OBJECT-TYPE
@@ -446,7 +545,7 @@ ionMeterTable OBJECT-TYPE
         electricity meter each one reads: one row for each [hanblue N]
         section of the agent's configuration. Meters differ, so a value
         the meter doesn't report has no instance."
-    ::= { ionObjects 4 }
+    ::= { ionObjects 5 }
 
 ionMeterEntry OBJECT-TYPE
     SYNTAX      IonMeterEntry
@@ -663,7 +762,7 @@ ionMeterPhaseTable OBJECT-TYPE
         "The phases each meter reports: one on a single-phase meter,
         three on a three-phase meter. A row stays while its HANblue
         doesn't answer; its measurements then have no instances."
-    ::= { ionObjects 5 }
+    ::= { ionObjects 6 }
 
 ionMeterPhaseEntry OBJECT-TYPE
     SYNTAX      IonMeterPhaseEntry
@@ -679,7 +778,8 @@ IonMeterPhaseEntry ::= SEQUENCE {
     ionMeterPhaseName         DisplayString,
     ionMeterPhaseVoltage      Gauge32,
     ionMeterPhaseCurrent      Gauge32,
-    ionMeterPhaseActivePower  Integer32
+    ionMeterPhaseActivePower  Integer32,
+    ionMeterPhasePowerFactor  Integer32
 }
 
 ionMeterPhaseIndex OBJECT-TYPE
@@ -726,6 +826,16 @@ ionMeterPhaseActivePower OBJECT-TYPE
         from a solar inverter for example."
     ::= { ionMeterPhaseEntry 5 }
 
+ionMeterPhasePowerFactor OBJECT-TYPE
+    SYNTAX      Integer32 (-1000..1000)
+    UNITS       "thousandths"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The phase's power factor, in thousandths: 1000 is a power
+        factor of 1."
+    ::= { ionMeterPhaseEntry 6 }
+
 -- The meters' tariffs
 
 ionMeterTariffTable OBJECT-TYPE
@@ -737,7 +847,7 @@ ionMeterTariffTable OBJECT-TYPE
         Meters keep up to six, and the ones the contract doesn't use
         read zero. A row stays while its HANblue doesn't answer; its
         counters then have no instances."
-    ::= { ionObjects 6 }
+    ::= { ionObjects 7 }
 
 ionMeterTariffEntry OBJECT-TYPE
     SYNTAX      IonMeterTariffEntry
@@ -798,10 +908,13 @@ ionCompliance MODULE-COMPLIANCE
     DESCRIPTION
         "An agent that serves the iON Smart Relay and HANblue objects."
     MODULE
-        MANDATORY-GROUPS { ionAgentGroup, ionRelayGroup, ionMeterGroup }
+        MANDATORY-GROUPS {
+            ionAgentObjectsGroup, ionRelayObjectsGroup,
+            ionMeterObjectsGroup
+        }
     ::= { ionCompliances 1 }
 
-ionAgentGroup OBJECT-GROUP
+ionAgentObjectsGroup OBJECT-GROUP
     OBJECTS {
         ionAgentVersion
     }
@@ -810,27 +923,29 @@ ionAgentGroup OBJECT-GROUP
         "The agent's own objects."
     ::= { ionGroups 1 }
 
-ionRelayGroup OBJECT-GROUP
+ionRelayObjectsGroup OBJECT-GROUP
     OBJECTS {
         ionRelayName, ionRelayAddress, ionRelayReachable,
-        ionRelaySerialNumber, ionRelayVariant, ionRelayFirmwareVersion,
-        ionRelayStale, ionRelayActivePower, ionRelayEnergyImported,
-        ionRelayEnergyExported, ionRelayFrequency,
-        ionRelayNeutralCurrent, ionRelayPowerUps, ionRelayClockChanges,
-        ionChannelName, ionChannelRelayOn, ionChannelMode,
+        ionRelaySerialNumber, ionRelayFirmwareVersion,
+        ionRelayControllerVersion, ionRelayStale, ionRelayActivePower,
+        ionRelayEnergyImported, ionRelayEnergyExported,
+        ionRelayFrequency, ionRelayPowerUps, ionRelayClockChanges,
+        ionChannelName, ionChannelGroup, ionChannelRelayOn,
         ionChannelVoltage, ionChannelCurrent, ionChannelActivePower,
         ionChannelApparentPower, ionChannelPowerFactor,
         ionChannelEnergyImported, ionChannelEnergyExported,
         ionChannelVoltageThd, ionChannelCurrentThd,
         ionChannelInterruptions, ionChannelDips, ionChannelSwells,
-        ionChannelRapidVoltageChanges, ionChannelOtherVoltageEvents
+        ionChannelRapidVoltageChanges, ionChannelOtherVoltageEvents,
+        ionRelayGroupName, ionRelayGroupChannels, ionRelayGroupOn,
+        ionRelayGroupMode, ionRelayGroupModeCause, ionRelayGroupLocked
     }
     STATUS      current
     DESCRIPTION
-        "The iON Smart Relays and their channels."
+        "The iON Smart Relays, their channels and their relay groups."
     ::= { ionGroups 2 }
 
-ionMeterGroup OBJECT-GROUP
+ionMeterObjectsGroup OBJECT-GROUP
     OBJECTS {
         ionMeterName, ionMeterAddress, ionMeterReachable,
         ionMeterDeviceId, ionMeterCloudConnected, ionMeterSupplyOn,
@@ -841,8 +956,8 @@ ionMeterGroup OBJECT-GROUP
         ionMeterReactiveEnergyImported, ionMeterReactiveEnergyExported,
         ionMeterActiveTariff, ionMeterPhaseName, ionMeterPhaseVoltage,
         ionMeterPhaseCurrent, ionMeterPhaseActivePower,
-        ionMeterTariffName, ionMeterTariffEnergyImported,
-        ionMeterTariffEnergyExported
+        ionMeterPhasePowerFactor, ionMeterTariffName,
+        ionMeterTariffEnergyImported, ionMeterTariffEnergyExported
     }
     STATUS      current
     DESCRIPTION

@@ -21,6 +21,7 @@ from ion_lan import (
     EventCursor,
     IonLanError,
     PowerQualityEvent,
+    RelayGroup,
 )
 
 from .config import Config
@@ -146,7 +147,10 @@ class Reader:
                 state.reading = None
                 refresh_info = True  # it may come back with other firmware
             else:
+                if state.groups and _layout(state.groups) != _layout(reading.groups):
+                    _LOGGER.info("%s: its relay groups changed: %s", _label(state, "Relay"), _layout(reading.groups))
                 state.reading = reading
+                state.groups = reading.groups
                 self._answered(state, "Relay")
             self._publish()
             await asyncio.sleep(self.config.relay_interval)
@@ -231,6 +235,14 @@ class Reader:
 
 def _label(state: RelayState | MeterState, kind: str) -> str:
     return f"{kind} {state.index} ({state.name} at {state.address})"
+
+
+def _layout(groups: Iterable[RelayGroup]) -> str:
+    """Which channels are in which group, such as 'group 1: channels 1, 2, 3; group 2: channel 4'."""
+    return "; ".join(
+        f"group {g.group}: channel{'s' if len(g.channels) > 1 else ''} {', '.join(map(str, g.channels))}"
+        for g in groups
+    )
 
 
 def _merged(known: tuple[int, ...], reported: Iterable[int]) -> tuple[int, ...]:

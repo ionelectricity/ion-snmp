@@ -55,29 +55,62 @@ def warnings_from_the_agent(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.name.startswith("ion_snmp") and r.levelname == "WARNING"]
 
 
-def test_relays_and_a_hanblue(relay: Simulator, three_phase_relay: Simulator, hanblue: Simulator) -> None:
-    with reading(relay_settings(relay.port, 1), relay_settings(three_phase_relay.port, 2),
+def test_relays_and_a_hanblue(relay: Simulator, grouped_relay: Simulator, hanblue: Simulator) -> None:
+    with reading(relay_settings(relay.port, 1), relay_settings(grouped_relay.port, 2),
                  hanblues=(hanblue_settings(hanblue.port),)) as reader:
         wait_for(lambda: [value(reader, "ionRelayReachable", n) for n in (1, 2)] == ["1", "1"]
                  and value(reader, "ionMeterReachable", 1) == "1")
         assert value(reader, "ionRelaySerialNumber", 1) == "SIM00001"
-        assert value(reader, "ionRelayFirmwareVersion", 1) == "1.4.2"
-        assert value(reader, "ionRelayVariant", 1) == "1"
+        assert value(reader, "ionRelayFirmwareVersion", 1) == "2.3.0"
+        assert value(reader, "ionRelayControllerVersion", 1) == "1.4.2"
         assert 220_000 < int(value(reader, "ionChannelVoltage", 1, 1) or 0) < 240_000
         assert int(value(reader, "ionChannelActivePower", 1, 2) or 0) < 0  # the simulated inverter exports
         assert value(reader, "ionChannelRelayOn", 1, 3) == "2"  # channel 3's relay is off
-        assert value(reader, "ionChannelMode", 1, 1) == "2"  # timetable
+        assert [value(reader, "ionChannelGroup", 1, n) for n in (1, 2, 3, 4)] == ["1", "2", "3", "4"]
+        assert [value(reader, "ionRelayGroupChannels", 1, n) for n in (1, 2, 3, 4)] == ["1", "2", "3", "4"]
+        assert value(reader, "ionRelayGroupMode", 1, 1) == "1"  # schedule
 
-        assert value(reader, "ionRelayVariant", 2) == "2"
-        assert value(reader, "ionChannelName", 2, 4) == "N"
-        assert value(reader, "ionRelayNeutralCurrent", 2) is not None
+        assert [value(reader, "ionChannelGroup", 2, n) for n in (1, 2, 3, 4)] == ["1", "1", "1", "2"]
+        assert [value(reader, "ionRelayGroupChannels", 2, n) for n in (1, 2, 3, 4)] == ["1,2,3", "4", None, None]
+        assert [value(reader, "ionRelayGroupOn", 2, n) for n in (1, 2)] == ["1", "2"]
 
         assert value(reader, "ionMeterDeviceId", 1) == "sim-hanblue-0001"
         assert value(reader, "ionMeterCloudConnected", 1) == "1"
         assert value(reader, "ionMeterSupplyOn", 1) == "1"
         assert [value(reader, "ionMeterPhaseName", 1, n) for n in (1, 2, 3)] == ["L1", "L2", "L3"]
+        assert value(reader, "ionMeterPhasePowerFactor", 1, 1) is not None
         assert value(reader, "ionMeterTariffName", 1, 6) == "Tariff 6"  # meters keep six tariff registers
         assert int(value(reader, "ionMeterEnergyImported", 1) or 0) > 4_000_000
+
+
+def test_relay_groups_follow_the_relay(grouped_relay: Simulator, caplog: pytest.LogCaptureFixture) -> None:
+    """A protection trip, demand management, a switch on the panel and an installer's regrouping."""
+    caplog.set_level(logging.INFO, logger="ion_snmp")
+    with reading(relay_settings(grouped_relay.port)) as reader:
+        wait_for(lambda: value(reader, "ionRelayGroupMode", 1, 2) == "1")
+        grouped_relay.control({"fault": {"2": "overvoltage"}, "chip_mode": {"1": "managed_demandcontrol"}})
+        wait_for(lambda: value(reader, "ionRelayGroupMode", 1, 2) == "7" and value(reader, "ionRelayGroupMode", 1, 1)
+                 == "3")
+        assert value(reader, "ionRelayGroupModeCause", 1, 2) == "overvoltage"
+        assert value(reader, "ionRelayGroupLocked", 1, 2) == "1"
+        assert value(reader, "ionRelayGroupModeCause", 1, 1) == "demandcontrol"
+        assert value(reader, "ionRelayGroupLocked", 1, 1) == "2"
+
+        grouped_relay.control({"local_control": {"1": True}})
+        wait_for(lambda: value(reader, "ionRelayGroupMode", 1, 1) == "5")
+        assert value(reader, "ionRelayGroupLocked", 1, 1) == "1"
+        assert value(reader, "ionRelayGroupModeCause", 1, 1) == ""
+
+        grouped_relay.control({"groups": [1, 2, 2, 3]})
+        wait_for(lambda: value(reader, "ionRelayGroupChannels", 1, 3) == "4")
+        assert [value(reader, "ionRelayGroupChannels", 1, n) for n in (1, 2, 3)] == ["1", "2,3", "4"]
+        assert [value(reader, "ionChannelGroup", 1, n) for n in (1, 2, 3, 4)] == ["1", "2", "2", "3"]
+        grouped_relay.stop()
+        wait_for(lambda: value(reader, "ionRelayReachable", 1) == "2")
+        assert value(reader, "ionRelayGroupChannels", 1, 2) == "2,3"  # the rows stay
+        assert value(reader, "ionRelayGroupMode", 1, 2) is None  # but not the state
+    assert ("Relay 1 (Relay 1 at 127.0.0.1): its relay groups changed: group 1: channel 1; group 2: channels 2, 3; "
+            "group 3: channel 4") in caplog.messages
 
 
 def test_events_are_counted(relay: Simulator) -> None:

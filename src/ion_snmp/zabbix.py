@@ -255,6 +255,7 @@ _DEVICES = {"ion.relay": "Relay", "ion.meter": "HANblue"}  # what a person calls
 _DISCOVERIES = {
     "ionRelayTable": "Relay discovery",
     "ionChannelTable": "Relay channel discovery",
+    "ionRelayGroupTable": "Relay group discovery",
     "ionMeterTable": "HANblue discovery",
     "ionMeterPhaseTable": "Meter phase discovery",
     "ionMeterTariffTable": "Meter tariff discovery",
@@ -339,27 +340,41 @@ def _prototype(table: Table, column: Column) -> Document:
     )
 
 
-# Triggers, by column: when the problem starts, its name, its severity and what to check.
+# Triggers, by column: when each problem starts, its name, its severity and what to check. A condition can name the
+# column's enumeration values, such as {fault}.
 _TRIGGERS = {
-    "ionRelayReachable": (
+    "ionRelayReachable": [(
         "last({item})=2", "Not answering", "WARNING",
         "The agent's last reading of the relay got no answer. Check that the relay has power and is on the "
         "network, and its address and passcode in the agent's configuration.",
-    ),
-    "ionRelayStale": (
+    )],
+    "ionRelayStale": [(
         "last({item})=1", "Measurements are stale", "WARNING",
         "The relay answers, but its measurements are more than 30 seconds old, which points to a fault inside "
         "the relay.",
-    ),
-    "ionMeterReachable": (
+    )],
+    "ionRelayGroupMode": [
+        (
+            "last({item})={fault}", "Protection tripped", "HIGH",
+            "A protection of the relay tripped and opened the group's relays: the group's Mode cause item says "
+            "which. The group is locked, and takes no command until it is released, which puts it in manual "
+            "override. Find out why it tripped before releasing it.",
+        ),
+        (
+            "last({item})={localControl}", "Switched on the panel", "WARNING",
+            "Someone switched the group by hand on the relay's panel. The group is locked, and takes no command "
+            "from the network until it is released, which puts it in manual override.",
+        ),
+    ],
+    "ionMeterReachable": [(
         "last({item})=2", "Not answering", "WARNING",
         "The agent's last reading of the HANblue got no meter reading. Check that the HANblue is on the network "
         "and on the meter's customer port, and its address in the agent's configuration.",
-    ),
-    "ionMeterSupplyOn": (
+    )],
+    "ionMeterSupplyOn": [(
         "last({item})=2", "Supply is cut off", "HIGH",
         "The meter's own breaker has cut the power to the installation.",
-    ),
+    )],
 }
 # Voltage events, which the relay logs: a problem for each walk that finds a new one.
 _EVENTS = {
@@ -373,16 +388,13 @@ _EVENTS = {
 
 def _triggers(column: Column, key: str, subject: str) -> list[Document]:
     item = f"/{TEMPLATE}/{key}"
+    problems: list[tuple[str, str, str, str]] = []  # expression, name, priority, description
     if column.name in _EVENTS:
         name, kind = _EVENTS[column.name]
-        expression, priority = f"change({item})>0", "INFO"
-        description = (f"The relay logged one or more {kind} on this channel since the last walk. The problem ends "
-                       "at the next walk that finds none.")
-    elif column.name in _TRIGGERS:
-        condition, name, priority, description = _TRIGGERS[column.name]
-        expression = condition.format(item=item)
-    else:
-        return []
+        problems.append((f"change({item})>0", name, "INFO", f"The relay logged one or more {kind} on this channel "
+                         "since the last walk. The problem ends at the next walk that finds none."))
+    for condition, name, priority, description in _TRIGGERS.get(column.name, []):
+        problems.append((condition.format(item=item, **dict(column.enum)), name, priority, description))
     return [
         _fields(
             uuid=stable_uuid("trigger", key, name),
@@ -391,6 +403,7 @@ def _triggers(column: Column, key: str, subject: str) -> list[Document]:
             priority=priority,
             description=description,
         )
+        for expression, name, priority, description in problems
     ]
 
 
@@ -445,8 +458,8 @@ _DESCRIPTION = f"""\
 The iON Smart Relays and HANblue meter readers that an ion-snmp agent reads. Link this template to the host that \
 runs snmpd with ion-snmp, and give that host an SNMP interface (SNMPv2c or SNMPv3).
 
-Zabbix walks each of the agent's tables every {{$ION.INTERVAL}}. From the walks it discovers the relays and their \
-channels, and the HANblue meter readers with their meters' phases and tariffs.
+Zabbix walks each of the agent's tables every {{$ION.INTERVAL}}. From the walks it discovers the relays with their \
+channels and relay groups, and the HANblue meter readers with their meters' phases and tariffs.
 
 MIBs used:
 {MIB}

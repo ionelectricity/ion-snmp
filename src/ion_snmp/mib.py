@@ -19,8 +19,10 @@ from .objects import (
     METER_TABLE,
     OBJECTS,
     PHASE_TABLE,
+    RELAY_GROUP_TABLE,
     RELAY_TABLE,
     SCALARS,
+    TABLES,
     TARIFF_TABLE,
     Column,
     Table,
@@ -29,9 +31,10 @@ from .objects import (
 MODULE = "SEMITRONICA-ION-MIB"
 
 # Change both when the objects change, and describe the change in REVISIONS. Nothing was released before this
-# revision, which moved the objects from the documentation enterprise number to Semitronica's own.
-LAST_UPDATED = "202611290000Z"
-REVISIONS = (("202611290000Z", "The first version."),)
+# revision, so it is the first: the objects moved from the documentation enterprise number to Semitronica's own, and
+# relay groups replaced the relay's variants and the channels' modes.
+LAST_UPDATED = "202611300000Z"
+REVISIONS = (("202611300000Z", "The first version."),)
 
 DESCRIPTION = (
     "The iON Smart Relay and the HANblue meter reader, as the ion-snmp agent serves them. The agent reads each "
@@ -40,16 +43,18 @@ DESCRIPTION = (
     "doesn't answer keeps its rows but loses its measurements."
 )
 
+# Conformance groups, named ...ObjectsGroup so that they don't read as the relay's own groups.
 GROUPS = (
-    ("ionAgentGroup", "The agent's own objects.", None),
-    ("ionRelayGroup", "The iON Smart Relays and their channels.", (RELAY_TABLE, CHANNEL_TABLE)),
-    ("ionMeterGroup", "The HANblue meter readers, and the phases and tariffs of their meters.",
+    ("ionAgentObjectsGroup", "The agent's own objects.", None),
+    ("ionRelayObjectsGroup", "The iON Smart Relays, their channels and their relay groups.",
+     (RELAY_TABLE, CHANNEL_TABLE, RELAY_GROUP_TABLE)),
+    ("ionMeterObjectsGroup", "The HANblue meter readers, and the phases and tariffs of their meters.",
      (METER_TABLE, PHASE_TABLE, TARIFF_TABLE)),
 )
-TABLES = (RELAY_TABLE, CHANNEL_TABLE, METER_TABLE, PHASE_TABLE, TARIFF_TABLE)
 _TITLES = {  # a comment above each table
     RELAY_TABLE.name: "iON Smart Relays",
     CHANNEL_TABLE.name: "The relays' channels",
+    RELAY_GROUP_TABLE.name: "The relays' relay groups",
     METER_TABLE.name: "HANblue meter readers, and the meters they read",
     PHASE_TABLE.name: "The meters' phases",
     TARIFF_TABLE.name: "The meters' tariffs",
@@ -67,7 +72,12 @@ def _quoted(text: str, indent: str = "        ") -> str:
 
 def _syntax(column: Column) -> str:
     if column.enum:
-        return "INTEGER { " + ", ".join(f"{name}({number})" for name, number in column.enum) + " }"
+        values = [f"{name}({number})" for name, number in column.enum]
+        one_line = "INTEGER { " + ", ".join(values) + " }"
+        if len("    SYNTAX      ") + len(one_line) <= 72:
+            return one_line
+        indent = " " * len("    SYNTAX      ")
+        return "INTEGER {\n" + ",\n".join(f"{indent}    {value}" for value in values) + f"\n{indent}}}"
     if column.syntax == "DisplayString":
         return "DisplayString (SIZE (0..255))"
     if column.range:
@@ -207,7 +217,10 @@ ionAgent OBJECT IDENTIFIER ::= {{ ionObjects 1 }}"""
         "    DESCRIPTION",
         _quoted("An agent that serves the iON Smart Relay and HANblue objects."),
         "    MODULE",
-        "        MANDATORY-GROUPS { " + ", ".join(name for name, _, _ in GROUPS) + " }",
+        "        MANDATORY-GROUPS {",
+        textwrap.fill(", ".join(name for name, _, _ in GROUPS), width=72, initial_indent=" " * 12,
+                      subsequent_indent=" " * 12, break_on_hyphens=False),
+        "        }",
         "    ::= { ionCompliances 1 }",
     ]))
     sections += [_group(name, text, tables, n) for n, (name, text, tables) in enumerate(GROUPS, start=1)]

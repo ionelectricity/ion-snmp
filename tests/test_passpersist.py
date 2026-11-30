@@ -10,11 +10,12 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from ion_snmp import __version__
 from ion_snmp.objects import View
 from ion_snmp.passpersist import SET_VALUE_WAIT, Requests, oid_text, parse_oid, serve
 from ion_snmp.state import Snapshot
 
-from .samples import four_channel_relay, oid, snapshot
+from .samples import grouped_relay, oid, snapshot
 
 
 @contextmanager
@@ -47,14 +48,14 @@ def test_ping() -> None:
 def test_get() -> None:
     name = oid_text(oid("ionRelayName", 1))
     assert talk("get", name) == [name, "string", "Workshop"]
-    assert talk("get", oid_text(oid("ionRelayNeutralCurrent", 1))) == ["NONE"]  # no neutral on a four-channel relay
+    assert talk("get", oid_text(oid("ionRelayGroupName", 1, 2))) == ["NONE"]  # group 2 has no channels
     assert talk("get", oid_text(oid("ionRelayName"))) == ["NONE"]  # a column, not an instance
 
 
 def test_getnext() -> None:
     first = oid_text(oid("ionRelayName", 1))
     assert talk("getnext", oid_text(oid("ionRelayName"))) == [first, "string", "Workshop"]
-    assert talk("getnext", ".1.3.6.1.4.1") == [oid_text(oid("ionAgentVersion")), "string", "0.1.0"]
+    assert talk("getnext", ".1.3.6.1.4.1") == [oid_text(oid("ionAgentVersion")), "string", __version__]
     assert talk("getnext", oid_text(oid("ionMeterTariffEnergyExported", 1, 3))) == ["NONE"]  # the last instance
 
 
@@ -76,7 +77,7 @@ def test_several_requests_over_one_pipe() -> None:
 
 
 def test_each_request_uses_the_latest_view() -> None:
-    off = four_channel_relay()
+    off = grouped_relay()
     off.reading = None
     views = iter([View(snapshot()), View(Snapshot(relays=[off]))])
     answers = io.StringIO()
