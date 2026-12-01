@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ion_lan import HANblueInfo, MeterReading, RelayInfo, RelayReading
+from ion_lan import HANblueInfo, MeterReading, RelayGroup, RelayInfo, RelayReading
 
 CHANNELS = (1, 2, 3, 4)
 
@@ -24,7 +24,8 @@ class VoltageEventCounts:
 class RelayState:
     """An iON Smart Relay. `info` stays once the agent has reached the relay; `reading` is None while it doesn't
     answer, so that a monitoring system never graphs an old reading as a new one. `reachable` is None until the
-    agent's first attempt to read it ends."""
+    agent's first attempt to read it ends. `groups` are the relay groups of the last reading, kept while the relay
+    doesn't answer, so that their rows stay in the table; a reading with other groups replaces them."""
 
     index: int
     name: str
@@ -32,6 +33,7 @@ class RelayState:
     reachable: bool | None = None
     info: RelayInfo | None = None
     reading: RelayReading | None = None
+    groups: tuple[RelayGroup, ...] = ()
     voltage_events: dict[int, VoltageEventCounts] = field(
         default_factory=lambda: {channel: VoltageEventCounts() for channel in CHANNELS}
     )

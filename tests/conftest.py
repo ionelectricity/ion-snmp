@@ -61,13 +61,15 @@ def _simulator(*args: str) -> Iterator[Simulator]:
 
 @pytest.fixture
 def relay() -> Iterator[Simulator]:
-    """A simulated four-channel relay that refreshes its readings every 0.2 s."""
+    """A simulated relay as it leaves the factory, each channel a group of its own, that refreshes its readings
+    every 0.2 s."""
     yield from _simulator("relay", "--refresh", "0.2")
 
 
 @pytest.fixture
-def three_phase_relay() -> Iterator[Simulator]:
-    yield from _simulator("relay", "--variant", "three_phase", "--refresh", "0.2")
+def grouped_relay() -> Iterator[Simulator]:
+    """A simulated relay whose channels 1 to 3 are group 1 (on) and channel 4 group 2 (off)."""
+    yield from _simulator("relay", "--refresh", "0.2", "--apply-delay", "0.2", "--groups", "1,1,1,2")
 
 
 @pytest.fixture

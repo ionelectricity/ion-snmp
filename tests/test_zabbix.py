@@ -104,7 +104,9 @@ def test_the_units_a_person_reads() -> None:
     assert (power["value_type"], power["units"]) == ("FLOAT", "W")  # signed: negative while exporting
     energy = by_key["ion.relay.energy_imported[{#SNMPINDEX}]"]
     assert "value_type" not in energy and energy["units"] == "Wh"  # unsigned, as Zabbix's default
-    assert by_key["ion.relay.variant[{#SNMPINDEX}]"]["valuemap"] == {"name": "SEMITRONICA-ION-MIB::ionRelayVariant"}
+    mode = by_key["ion.relay.group.mode[{#SNMPINDEX}]"]
+    assert mode["valuemap"] == {"name": "SEMITRONICA-ION-MIB::ionRelayGroupMode"}
+    assert mode["name"] == "Relay {#DEVICE}, {#NAME}: Mode"
 
 
 def test_triggers_and_value_maps_name_what_the_template_has() -> None:
@@ -118,7 +120,13 @@ def test_triggers_and_value_maps_name_what_the_template_has() -> None:
     trigger_prototypes = [trigger for prototype in prototypes for trigger in prototype.get("trigger_prototypes", [])]
     for trigger in trigger_prototypes:
         assert any(f"/{zabbix.TEMPLATE}/{key}" in trigger["expression"] for key in prototype_keys), trigger
-    assert len(triggers) + len(trigger_prototypes) == 10
+    assert len(triggers) + len(trigger_prototypes) == 12
+    names = {trigger["name"]: trigger for trigger in trigger_prototypes}
+    tripped = names["Relay {#DEVICE}, {#NAME}: Protection tripped"]
+    assert tripped["expression"] == f"last(/{zabbix.TEMPLATE}/ion.relay.group.mode[{{#SNMPINDEX}}])=7"  # fault(7)
+    assert tripped["priority"] == "HIGH"
+    panel = names["Relay {#DEVICE}, {#NAME}: Switched on the panel"]
+    assert panel["expression"].endswith("ion.relay.group.mode[{#SNMPINDEX}])=5")  # localControl(5)
     used = {part["valuemap"]["name"] for part in template["items"] + prototypes if "valuemap" in part}
     assert used == {valuemap["name"] for valuemap in template["valuemaps"]}
 

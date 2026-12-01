@@ -69,8 +69,10 @@ def test_net_snmp_finds_every_object_where_the_agent_serves_it(tmp_path: Path) -
 def test_net_snmp_reads_types_units_and_access(tmp_path: Path) -> None:
     voltage = snmptranslate(tmp_path, "-Td", f"{MODULE}::ionChannelVoltage")
     assert "Gauge32" in voltage and '"mV"' in voltage and "read-only" in voltage
-    variant = snmptranslate(tmp_path, "-Td", f"{MODULE}::ionRelayVariant")
-    assert "fourSinglePhase(1)" in variant and "threePhase(2)" in variant
+    mode = snmptranslate(tmp_path, "-Td", f"{MODULE}::ionRelayGroupMode")
+    assert "manualOverride(2)" in mode and "fault(7)" in mode and "unknown(8)" in mode
+    group_entry = snmptranslate(tmp_path, "-Td", f"{MODULE}::ionRelayGroupEntry")
+    assert "ionRelayIndex, ionRelayGroupIndex" in group_entry
     index = snmptranslate(tmp_path, "-Td", f"{MODULE}::ionRelayIndex")
     assert "not-accessible" in index and "1..65535" in index
     entry = snmptranslate(tmp_path, "-Td", f"{MODULE}::ionChannelEntry")

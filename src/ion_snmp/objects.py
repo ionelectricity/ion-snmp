@@ -13,15 +13,14 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple
 
-from ion_lan import ChannelReading, PhaseReading, RelayMode, RelayVariant, TariffReading
+from ion_lan import ChannelReading, PhaseReading, RelayGroup, RelayMode, TariffReading
 
 from . import __version__
 from .state import CHANNELS, MeterState, RelayState, Snapshot, VoltageEventCounts
 
-# TODO(sampaio96): 32473 is the enterprise number that RFC 5612 reserves for documentation. Register a Private
-# Enterprise Number for Semitrónica with IANA (https://www.iana.org/assignments/enterprise-numbers/, free), put it
-# here and in the MIB generator's output, and regenerate the MIB and the Zabbix template.
-ENTERPRISE_NUMBER = 32473
+# Semitrónica's Private Enterprise Number, registered with IANA (https://www.iana.org/assignments/enterprise-numbers/).
+# The MIB and the Zabbix template are written from it: write them again after a change here.
+ENTERPRISE_NUMBER = 67518
 ENTERPRISES = (1, 3, 6, 1, 4, 1)
 MIB_ROOT = ENTERPRISES + (ENTERPRISE_NUMBER, 1)  # semitronicaIonMIB: register this subtree with snmpd
 OBJECTS = MIB_ROOT + (1,)  # ionObjects
@@ -185,22 +184,45 @@ def _var_hours(number: int, name: str, what: str, value: Callable[[Any], float |
                   lambda row: counter64(value(row)), units="varh", display=("varh", None))
 
 
-# Relays and their channels.
+# Relays, their channels and their relay groups.
 
-_VARIANTS = {RelayVariant.FOUR_SINGLE_PHASE: 1, RelayVariant.THREE_PHASE: 2}
-_MODES = {RelayMode.MANUAL: 1, RelayMode.TIMETABLE: 2}
+# The MIB's numbers for each mode, fixed here rather than taken from the order of RelayMode, so that a new mode in
+# ion-lan can't renumber them. A mode missing here reads as unknown.
+_GROUP_MODES = (
+    ("schedule", 1, RelayMode.SCHEDULE),
+    ("manualOverride", 2, RelayMode.MANUAL_OVERRIDE),
+    ("managed", 3, RelayMode.MANAGED),
+    ("scheduleOverride", 4, RelayMode.SCHEDULE_OVERRIDE),
+    ("localControl", 5, RelayMode.LOCAL_CONTROL),
+    ("timetable", 6, RelayMode.TIMETABLE),
+    ("fault", 7, RelayMode.FAULT),
+    ("unknown", 8, RelayMode.UNKNOWN),
+)
+_MODE_NUMBERS = {mode: number for _, number, mode in _GROUP_MODES}
 
 
 class _ChannelRow(NamedTuple):
     relay: RelayState
     number: int
+    group: int | None
     reading: ChannelReading | None
     events: VoltageEventCounts
+
+
+class _GroupRow(NamedTuple):
+    relay: RelayState
+    group: RelayGroup  # its number and channels, which stay while the relay doesn't answer
+    reading: RelayGroup | None  # its state, from the current reading
 
 
 def _relay_rows(snapshot: Snapshot) -> Iterator[tuple[Oid, RelayState]]:
     for relay in snapshot.relays:
         yield (relay.index,), relay
+
+
+def _groups(relay: RelayState) -> tuple[RelayGroup, ...]:
+    """The relay's groups: those of its reading, or those it last reported while it doesn't answer."""
+    return relay.reading.groups if relay.reading is not None else relay.groups
 
 
 def _channel_rows(snapshot: Snapshot) -> Iterator[tuple[Oid, _ChannelRow]]:
@@ -210,13 +232,21 @@ def _channel_rows(snapshot: Snapshot) -> Iterator[tuple[Oid, _ChannelRow]]:
             continue
         for number in CHANNELS:
             reading = relay.reading.channel(number) if relay.reading is not None else None
-            yield (relay.index, number), _ChannelRow(relay, number, reading, relay.voltage_events[number])
+            group = reading.group if reading is not None else next(
+                (g.group for g in relay.groups if number in g.channels), None
+            )
+            yield (relay.index, number), _ChannelRow(relay, number, group, reading, relay.voltage_events[number])
 
 
-def _channel_name(row: _ChannelRow) -> str:
-    if row.relay.info is not None and row.relay.info.variant is RelayVariant.THREE_PHASE:
-        return ("L1", "L2", "L3", "N")[row.number - 1]
-    return f"Channel {row.number}"
+def _group_rows(snapshot: Snapshot) -> Iterator[tuple[Oid, _GroupRow]]:
+    """A row for each group that exists, once the relay has reported its groups; their state needs a reading."""
+    for relay in snapshot.relays:
+        for group in _groups(relay):
+            yield (relay.index, group.group), _GroupRow(relay, group, group if relay.reading is not None else None)
+
+
+def _group_state(value: Callable[[RelayGroup], Any]) -> Callable[[_GroupRow], Any]:
+    return lambda row: None if row.reading is None else value(row.reading)
 
 
 def _voltage_events(number: int, name: str, kind: str, attribute: str) -> Column:
@@ -238,27 +268,25 @@ RELAY_TABLE = Table(
                "the relay's measurements and its channels' measurements have no instances.", lambda r: r.reachable),
         _text(5, "ionRelaySerialNumber", "The serial number printed on the relay.",
               lambda r: None if r.info is None else r.info.serial_number),
-        Column(6, "ionRelayVariant", "INTEGER", "Four independent single-phase channels, or a three-phase relay "
-               "whose channels 1 to 3 are L1 to L3 and whose channel 4 is the neutral.",
-               lambda r: None if r.info is None else _VARIANTS.get(r.info.variant),
-               enum=(("fourSinglePhase", 1), ("threePhase", 2))),
-        _text(7, "ionRelayFirmwareVersion", "The version of the relay's measuring firmware.",
-              lambda r: None if r.info is None else r.info.firmware_version),
+        _text(6, "ionRelayFirmwareVersion", "The version of the relay's firmware: the part that serves its local "
+              "network API. No instance when the relay doesn't say.",
+              lambda r: None if r.info is None else r.info.firmware_version or None),
+        _text(7, "ionRelayControllerVersion", "The version of the firmware of the relay's measuring chip, which "
+              "measures the channels and switches their relays. No instance when the relay doesn't say.",
+              lambda r: None if r.info is None else r.info.controller_version or None),
         _truth(8, "ionRelayStale", "Whether the relay's measurements are more than 30 seconds old, which points to "
                "a fault inside the relay.", _from_reading("stale")),
-        _watts(9, "ionRelayActivePower", "The relay's active power, summed over its channels (L1 to L3 on a "
-               "three-phase relay)", _from_reading("active_power")),
+        _watts(9, "ionRelayActivePower", "The relay's active power, summed over its four channels",
+               _from_reading("active_power")),
         _watt_hours(10, "ionRelayEnergyImported", "The energy the relay's channels imported, summed",
                     _from_reading("energy_imported")),
         _watt_hours(11, "ionRelayEnergyExported", "The energy the relay's channels exported, summed",
                     _from_reading("energy_exported")),
         _millihertz(12, "ionRelayFrequency", "The frequency of the supply",
                     lambda r: None if r.reading is None else r.reading.channels[0].frequency),
-        _milliamperes(13, "ionRelayNeutralCurrent", "The current in the neutral of a three-phase relay (no "
-                      "instance on a four-channel relay)", _from_reading("neutral_current")),
-        _count(14, "ionRelayPowerUps", "The number of times the relay started since the agent started.",
+        _count(13, "ionRelayPowerUps", "The number of times the relay started since the agent started.",
                lambda r: r.power_ups),
-        _count(15, "ionRelayClockChanges", "The number of times the relay's clock was set or synchronized since "
+        _count(14, "ionRelayClockChanges", "The number of times the relay's clock was set or synchronized since "
                "the agent started.", lambda r: r.clock_changes),
     ),
     rows=_relay_rows,
@@ -268,21 +296,16 @@ CHANNEL_TABLE = Table(
     number=3,
     name="ionChannelTable",
     entry="ionChannelEntry",
-    description="The four channels of each relay the agent has reached. On a three-phase relay, channels 1 to 3 "
-    "are L1 to L3 and channel 4 is the neutral.",
+    description="The four channels of each relay the agent has reached, with their measurements.",
     parent_index=RELAY_TABLE.indexes[0],
     indexes=(Column(1, "ionChannelIndex", "Unsigned32", "The channel's number, 1 to 4.", range="1..4"),),
     columns=(
-        _text(2, "ionChannelName", "The channel's name: Channel 1 to Channel 4, or L1, L2, L3 and N on a "
-              "three-phase relay.", _channel_name),
-        _truth(3, "ionChannelRelayOn", "Whether the channel's relay is closed, so that power flows.",
+        _text(2, "ionChannelName", "The channel's name: Channel 1 to Channel 4.", lambda row: f"Channel {row.number}"),
+        Column(3, "ionChannelGroup", "Unsigned32", "The relay group the channel is in, as in ionRelayGroupTable. "
+               "It stays while the relay doesn't answer.", lambda row: row.group, range="1..4"),
+        _truth(4, "ionChannelRelayOn", "Whether the channel's relay is closed, so that power flows.",
                _from_reading("relay_on")),
-        Column(4, "ionChannelMode", "INTEGER", "What controls the channel's relay: switch commands (manual), or the "
-               "timetable stored in the relay. No instance when the firmware doesn't report it.",
-               lambda row: None if row.reading is None else _MODES.get(row.reading.mode),
-               enum=(("manual", 1), ("timetable", 2))),
-        _millivolts(5, "ionChannelVoltage", "The channel's RMS voltage (neutral to earth on channel 4 of a "
-                    "three-phase relay)", _from_reading("voltage")),
+        _millivolts(5, "ionChannelVoltage", "The channel's RMS voltage", _from_reading("voltage")),
         _milliamperes(6, "ionChannelCurrent", "The channel's RMS current", _from_reading("current")),
         _watts(7, "ionChannelActivePower", "The channel's active power", _from_reading("active_power")),
         _volt_amperes(8, "ionChannelApparentPower", "The channel's apparent power", _from_reading("apparent_power")),
@@ -303,6 +326,40 @@ CHANNEL_TABLE = Table(
         _voltage_events(18, "ionChannelOtherVoltageEvents", "voltage events of other kinds", "other"),
     ),
     rows=_channel_rows,
+)
+
+RELAY_GROUP_TABLE = Table(
+    number=4,
+    name="ionRelayGroupTable",
+    entry="ionRelayGroupEntry",
+    description="The relay groups of each relay. A relay switches its channels in groups: each channel is in one "
+    "group, the channels of a group switch together, and each group has one mode. A group exists while a channel "
+    "is in it, so a relay has one to four. An installer sets the groups up; when they change, rows come and go. A "
+    "row stays while its relay doesn't answer; its state then has no instances.",
+    parent_index=RELAY_TABLE.indexes[0],
+    indexes=(Column(1, "ionRelayGroupIndex", "Unsigned32", "The group's number, 1 to 4.", range="1..4"),),
+    columns=(
+        _text(2, "ionRelayGroupName", "The group's name: Group 1 to Group 4.",
+              lambda row: f"Group {row.group.group}"),
+        _text(3, "ionRelayGroupChannels", "The channels in the group, in order and separated by commas, such as "
+              "1,2,3.", lambda row: ",".join(str(channel) for channel in row.group.channels)),
+        _truth(4, "ionRelayGroupOn", "Whether the group's relays are on (closed), as the relay reports them.",
+               _group_state(lambda group: group.on)),
+        Column(5, "ionRelayGroupMode", "INTEGER", "What drives the group: its schedule (schedule), switch commands "
+               "(manualOverride), the relay's demand management (managed), a switch command on top of the schedule "
+               "until the schedule's next event (scheduleOverride), a switch on the relay's panel (localControl), "
+               "the measuring chip's own timetable (timetable), a protection that tripped (fault), or a mode the "
+               "agent doesn't know (unknown).",
+               _group_state(lambda group: _MODE_NUMBERS.get(group.mode, 8)),
+               enum=tuple((name, number) for name, number, _ in _GROUP_MODES)),
+        _text(6, "ionRelayGroupModeCause", "Why demand management acted, or which protection tripped, as the relay "
+              "names it: demandcontrol or overvoltage, for example. Empty when the mode has no cause.",
+              _group_state(lambda group: group.mode_cause or "")),
+        _truth(7, "ionRelayGroupLocked", "Whether the group is locked: a protection tripped (fault) or someone "
+               "switched it on the panel (localControl). A locked group takes no command until it is released, "
+               "which puts it in manual override.", _group_state(lambda group: group.locked)),
+    ),
+    rows=_group_rows,
 )
 
 
@@ -345,7 +402,7 @@ def _meter_info(attribute: str) -> Callable[[MeterState], Any]:
 
 
 METER_TABLE = Table(
-    number=4,
+    number=5,
     name="ionMeterTable",
     entry="ionMeterEntry",
     description="The HANblue meter readers the agent follows, and the electricity meter each one reads: one row for "
@@ -387,7 +444,7 @@ METER_TABLE = Table(
 )
 
 PHASE_TABLE = Table(
-    number=5,
+    number=6,
     name="ionMeterPhaseTable",
     entry="ionMeterPhaseEntry",
     description="The phases each meter reports: one on a single-phase meter, three on a three-phase meter. A row "
@@ -399,12 +456,13 @@ PHASE_TABLE = Table(
         _millivolts(3, "ionMeterPhaseVoltage", "The phase's voltage", _from_reading("voltage")),
         _milliamperes(4, "ionMeterPhaseCurrent", "The phase's current", _from_reading("current")),
         _watts(5, "ionMeterPhaseActivePower", "The phase's active power", _from_reading("active_power")),
+        _power_factor(6, "ionMeterPhasePowerFactor", "The phase's power factor", _from_reading("power_factor")),
     ),
     rows=_phase_rows,
 )
 
 TARIFF_TABLE = Table(
-    number=6,
+    number=7,
     name="ionMeterTariffTable",
     entry="ionMeterTariffEntry",
     description="The energy counters of each tariff (rate) each meter reports. Meters keep up to six, and the ones "
@@ -426,7 +484,7 @@ AGENT = OBJECTS + (1,)  # ionAgent: the agent's own scalars
 SCALARS: tuple[Column, ...] = (
     _text(1, "ionAgentVersion", "The version of the ion-snmp agent.", lambda snapshot: __version__),
 )
-TABLES: tuple[Table, ...] = (RELAY_TABLE, CHANNEL_TABLE, METER_TABLE, PHASE_TABLE, TARIFF_TABLE)
+TABLES: tuple[Table, ...] = (RELAY_TABLE, CHANNEL_TABLE, RELAY_GROUP_TABLE, METER_TABLE, PHASE_TABLE, TARIFF_TABLE)
 
 
 def table_oid(table: Table) -> Oid:

@@ -12,9 +12,7 @@ The repository holds three things:
 
 The MIB and the template are written from the definitions of the objects that the handler serves, so the three always agree.
 
-**The OIDs will change before the first release.** They sit under enterprise number 32473, which RFC 5612 reserves for documentation, until Semitrónica registers a number of its own with IANA. The MIB and the template will then be written again with the new OIDs.
-
-<!-- TODO(sampaio96): register a Private Enterprise Number with IANA, set ENTERPRISE_NUMBER in src/ion_snmp/objects.py to it, and write the MIB and the template again. -->
+Every object sits under `.1.3.6.1.4.1.67518.1`: 67518 is Semitrónica's Private Enterprise Number, registered with IANA.
 
 ## Requirements
 
@@ -100,11 +98,11 @@ Debian's and Ubuntu's `/etc/snmp/snmpd.conf` also reads every file in `/etc/snmp
 
 ```
 # Hand every request for the iON objects to ion-snmp.
-pass_persist .1.3.6.1.4.1.32473.1 /opt/ion-snmp/venv/bin/ion-snmp /etc/ion-snmp/ion-snmp.ini
+pass_persist .1.3.6.1.4.1.67518.1 /opt/ion-snmp/venv/bin/ion-snmp /etc/ion-snmp/ion-snmp.ini
 
 # What the monitoring system may read: the system group and the iON objects.
 view ion included .1.3.6.1.2.1.1
-view ion included .1.3.6.1.4.1.32473.1
+view ion included .1.3.6.1.4.1.67518.1
 
 # A read-only SNMPv3 user, which must authenticate and encrypt.
 rouser zabbix priv -V ion
@@ -137,26 +135,46 @@ createUser zabbix SHA-512 "auth-passphrase" AES "priv-passphrase"
 On the snmpd computer, walk the iON objects as the new user:
 
 ```bash
-snmpwalk -v3 -l authPriv -u zabbix -a SHA-512 -A 'auth-passphrase' -x AES -X 'priv-passphrase' 127.0.0.1 .1.3.6.1.4.1.32473.1
+snmpwalk -v3 -l authPriv -u zabbix -a SHA-512 -A 'auth-passphrase' -x AES -X 'priv-passphrase' 127.0.0.1 .1.3.6.1.4.1.67518.1
 ```
 
 snmpd starts the handler at its first request for the iON objects, and the handler needs a few seconds for its first readings, so the first walk may show little more than the devices' names. To see names instead of numbers, give net-snmp's tools the MIB: run the command in the folder you cloned the repositories into, with `-M +"$PWD/ion-snmp/mibs" -m +SEMITRONICA-ION-MIB` after `snmpwalk`. The MIB builds on the standard SNMPv2 MIBs, which Debian's and Ubuntu's `snmp-mibs-downloader` package downloads when you install it.
 
 ## What it serves
 
-The objects sit under `.1.3.6.1.4.1.32473.1.1`: a scalar with the handler's version, then five tables. The MIB describes every object.
+The objects sit under `.1.3.6.1.4.1.67518.1.1`: a scalar with the handler's version, then six tables. The MIB describes every object.
 
 | Table | Rows | Values |
 | --- | --- | --- |
-| `ionRelayTable` | One for each `[relay N]`, indexed by N | Name, address, whether it answers, serial number, variant (four single-phase channels or three-phase), firmware version, whether its measurements are stale, active power, energy imported and exported, frequency, neutral current, power-ups, clock changes |
-| `ionChannelTable` | Four for each relay the handler has reached, indexed by N and the channel | Name (Channel 1 to Channel 4, or L1, L2, L3 and N), whether the channel's relay is closed, mode (manual or timetable), voltage, current, active and apparent power, power factor, energy imported and exported, voltage and current THD, counts of interruptions, dips, swells, rapid voltage changes and other voltage events |
+| `ionRelayTable` | One for each `[relay N]`, indexed by N | Name, address, whether it answers, serial number, the versions of its firmware and of its measuring chip's firmware, whether its measurements are stale, active power, energy imported and exported, frequency, power-ups, clock changes |
+| `ionChannelTable` | Four for each relay the handler has reached, indexed by N and the channel | Name (Channel 1 to Channel 4), the relay group it is in, whether the channel's relay is closed, voltage, current, active and apparent power, power factor, energy imported and exported, voltage and current THD, counts of interruptions, dips, swells, rapid voltage changes and other voltage events |
+| `ionRelayGroupTable` | One for each relay group a relay has, indexed by N and the group | Name (Group 1 to Group 4), its channels (such as `1,2,3`), whether its relays are on, its mode, the mode's cause, whether it is locked |
 | `ionMeterTable` | One for each `[hanblue N]`, indexed by N | Name, address, whether it answers, device ID, whether it is connected to the iON cloud, whether the meter lets power through, active, reactive and apparent power, current, power factor, frequency, neutral current, energy and reactive energy imported and exported, the tariff in force |
-| `ionMeterPhaseTable` | One for each phase a meter reports, indexed by N and the phase | Name (L1 to L3), voltage, current, active power |
+| `ionMeterPhaseTable` | One for each phase a meter reports, indexed by N and the phase | Name (L1 to L3), voltage, current, active power, power factor |
 | `ionMeterTariffTable` | One for each tariff a meter reports, indexed by N and the tariff | Name (Tariff 1 to Tariff 6), energy imported and exported |
 
 SNMP has no fractions, so each value is a whole number in a fixed unit: millivolts, milliamperes, watts, volt-amperes, volt-amperes reactive and millihertz. The power factor is in thousandths, so that 1000 is 1, and the total harmonic distortion is in hundredths of a percent, so that 300 is 3 %. Active power is negative while the installation exports, from a solar inverter for example. The energy counters are the devices' own, in watt-hours and var-hours, as 64-bit counters. The event counts start from zero when the handler starts.
 
 A value that a device doesn't report has no instance, so a walk skips it instead of returning a made-up number. A device that doesn't answer keeps its row, with its name and with `ionRelayReachable` or `ionMeterReachable` set to false, but its measurements have no instances until it answers again.
+
+### Relay groups
+
+The relay switches its channels in relay groups. Each channel is in one group, the channels of a group switch together, and each group has a mode, `ionRelayGroupMode`, that says what drives it:
+
+| Mode | What drives the group |
+| --- | --- |
+| `schedule(1)` | The relay's schedule |
+| `manualOverride(2)` | Switch commands, from the iON app or another client |
+| `managed(3)` | The relay's demand management, within the limits it was given. `ionRelayGroupModeCause` says why it acted, such as `demandcontrol`. |
+| `scheduleOverride(4)` | A switch command on top of the schedule, until the schedule's next event (only on firmware built for it) |
+| `localControl(5)` | Someone switched the group by hand on the relay's panel. The group is locked. |
+| `timetable(6)` | The measuring chip's own timetable |
+| `fault(7)` | A protection tripped and opened the group's relays. `ionRelayGroupModeCause` says which, such as `overvoltage`. The group is locked. |
+| `unknown(8)` | A mode the handler doesn't know |
+
+A locked group takes no command until someone releases it, with the iON app for example, which puts it in manual override. `ionRelayGroupModeCause` is empty when the mode has no cause.
+
+A group exists while a channel is in it, so a relay has one to four groups, and the table has a row for each. An installer sets the groups up; as the relay leaves the factory, each channel is a group of its own. When an installer regroups the channels, the rows follow within a minute, and the handler logs the relay's new groups. While a relay doesn't answer, its groups keep their rows and their channels, but their state has no instances.
 
 ## Zabbix
 
@@ -166,7 +184,7 @@ The template needs Zabbix 7.0 or newer.
 2. Open the host that runs snmpd, or create one, and give it an SNMP interface with its address and port 161. Choose SNMPv3 with the user from snmpd's configuration, the security level authPriv, SHA512 and AES128, and the two passphrases. With a community instead, choose SNMPv2 and give the community.
 3. Link the template to the host.
 
-Zabbix then walks each of the handler's five tables once a minute, and finds the relays, their channels and the HANblues in the walks. Each walk is one request to snmpd, however many values the table holds. The items take the names you gave the devices in the handler's configuration, such as *Relay Kitchen: Active power*, *Relay Kitchen, Channel 1: Voltage* and *HANblue Main meter: Energy imported*, and they store the values in volts, amperes, hertz and percent rather than in the MIB's units.
+Zabbix then walks each of the handler's six tables once a minute, and finds the relays, their channels and relay groups, and the HANblues in the walks. Each walk is one request to snmpd, however many values the table holds. The items take the names you gave the devices in the handler's configuration, such as *Relay Kitchen: Active power*, *Relay Kitchen, Channel 1: Voltage*, *Relay Kitchen, Group 1: Mode* and *HANblue Main meter: Energy imported*, and they store the values in volts, amperes, hertz and percent rather than in the MIB's units. When an installer regroups a relay's channels, the next discovery adds the new groups' items, and the items of a group that no longer exists stop getting values.
 
 The template raises these problems:
 
@@ -175,6 +193,8 @@ The template raises these problems:
 | *No SNMP data collection* | Warning | snmpd hasn't answered for `{$SNMP.TIMEOUT}` |
 | *Relay …: Not answering* and *HANblue …: Not answering* | Warning | The handler's last reading of the device got no answer |
 | *Relay …: Measurements are stale* | Warning | The relay answers, but its measurements are more than 30 seconds old |
+| *Relay …, Group 1: Protection tripped* | High | A protection tripped and opened the group's relays; the group's *Mode cause* item says which |
+| *Relay …, Group 1: Switched on the panel* | Warning | Someone switched the group by hand on the relay's panel, which locks it |
 | *HANblue …: Supply is cut off* | High | The meter's own breaker has cut the power to the installation |
 | *Relay …, Channel 1: Voltage dip*, and the same for swells, supply interruptions, rapid voltage changes and other voltage events | Information | The relay logged one since the last walk. The problem ends at the next walk that finds none. |
 
@@ -198,7 +218,7 @@ The handler never writes to its standard output or error, which is where snmpd r
 
 ## What it leaves out
 
-- **Changes.** snmpd refuses every SET for the iON objects with `notWritable`, so SNMP can't switch a relay or change its mode. The ion-lan package can.
+- **Changes.** snmpd refuses every SET for the iON objects with `notWritable`, so SNMP can't switch a relay group, change its mode or release it. The iON app and the ion-lan package can.
 - **Traps.** The relay's voltage events, power-ups and clock changes are counters instead, which a monitoring system compares from one walk to the next, as the Zabbix template does.
 - **Single harmonics.** Each channel's total harmonic distortion is there, but not the harmonics it is made of.
 
@@ -222,7 +242,7 @@ The MIB and the template are written from `src/ion_snmp/objects.py`. After a cha
 .venv/bin/python -m ion_snmp.zabbix > templates/zabbix_ion_snmp.yaml
 ```
 
-The tests pass with Python 3.9.6 and 3.12.13 on macOS, whose snmpd is net-snmp 5.6.2.1, over SNMPv2c and over SNMPv3 with SHA and AES. Nothing has been tried yet on Debian or Ubuntu, with SHA-512, in a running Zabbix or PRTG, or with a real relay or HANblue.
+The tests pass with Python 3.9.25, 3.11.15 and 3.12.13 on Linux, under net-snmp 5.9.3's snmpd, over SNMPv2c and over SNMPv3 with SHA and AES and with SHA-512 and AES. An earlier version also passed on macOS with net-snmp 5.6.2.1. Nothing has been tried yet on Debian or Ubuntu, in a running Zabbix or PRTG, or with a real relay or HANblue.
 
 ## Licence
 
